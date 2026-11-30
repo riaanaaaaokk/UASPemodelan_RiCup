@@ -15,7 +15,6 @@
       <a href="{{ url_for('master.events') }}" {{ 'aria-current="page"' if request.endpoint and request.endpoint.startswith('master.event') }}>{{ t('nav_events') }}</a>
       {% if current_user.is_authenticated %}
         {% if current_user.is_admin %}
-        <a href="{{ url_for('reports.dashboard') }}">{{ t('nav_dashboard') }}</a>
         <details class="nav-dropdown">
           <summary>Master Data</summary>
           <div class="nav-dropdown__menu">

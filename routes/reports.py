@@ -2,7 +2,7 @@
 from datetime import date
 from io import BytesIO
 
-from flask import Blueprint, render_template, send_file
+from flask import Blueprint, redirect, render_template, send_file, url_for
 from flask_login import login_required
 from openpyxl import Workbook
 from openpyxl.styles import Font
@@ -18,14 +18,12 @@ def admin(view):
     return login_required(role_required("admin")(view))
 
 
-@bp.get("/admin/dashboard")
-@admin
-def dashboard():
+def admin_overview(today):
+    """Data ringkasan untuk beranda admin: total, status pendaftaran, tabel kegiatan, peserta disetujui."""
     totals = {name: col(name).count_documents(query) for name, query in (
         ("events", {}), ("users", {"role": "peserta"}), ("speakers", {}))}
     statuses = {status: col("registrations").count_documents({"status": status})
                 for status in ("menunggu", "diterima", "ditolak")}
-    today = date.today().isoformat()
     events = list(col("events").find({}, {"judul": 1, "jenis": 1, "tanggal": 1}).sort("tanggal", -1))
     registrations = list(col("registrations").find({}, {"event_id": 1, "user_id": 1, "status": 1}))
     certificates = list(col("certificates").find({}, {"registration_id": 1}))
@@ -51,15 +49,15 @@ def dashboard():
         if approved:
             approved_by_event[event["_id"]] = [users[r["user_id"]] for r in approved if r["user_id"] in users]
 
-    return render_template("reports/dashboard.html", totals=totals, statuses=statuses, rows=rows,
-                           approved_by_event=approved_by_event, events=events)
+    return {"totals": totals, "statuses": statuses, "rows": rows,
+            "approved_by_event": approved_by_event, "events": events}
 
 
-def report_rows(event_id):
-    event = required_record("events", event_id)
-    registrations = list(col("registrations").find({"event_id": event["_id"]}).sort("tanggal_daftar", -1))
-    users = {u["_id"]: u for u in col("users").find({"_id": {"$in": [r["user_id"] for r in registrations]}})}
-    return event, [(r, users.get(r["user_id"])) for r in registrations]
+@bp.get("/admin/dashboard")
+@admin
+def dashboard():
+    # Dashboard sudah digabung ke beranda admin; tautan lama tetap berfungsi.
+    return redirect(url_for("home.index"))
 
 
 @bp.get("/admin/events/<event_id>/report")
