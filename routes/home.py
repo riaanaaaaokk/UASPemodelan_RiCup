@@ -5,9 +5,9 @@ from flask import Blueprint, abort, render_template
 from flask_login import current_user, login_required
 
 from db import col
+from routes.reports import admin_overview
 
 bp = Blueprint("home", __name__)
-RECENT_LIMIT = 5
 CERT_PREVIEW_LIMIT = 2
 
 
@@ -105,65 +105,20 @@ def _upcoming(today):
     return upcoming
 
 
-def _admin_kpi(today):
-    past_ids = [e["_id"] for e in col("events").find({"tanggal": {"$lt": today}}, {"_id": 1})]
-    accepted_past = [r["_id"] for r in col("registrations").find(
-        {"status": "diterima", "event_id": {"$in": past_ids}}, {"_id": 1})]
-    certified = col("certificates").count_documents({"registration_id": {"$in": accepted_past}})
-    return {
-        "kegiatan_aktif": col("events").count_documents({"tanggal": {"$gte": today}}),
-        "pendaftar_pending": col("registrations").count_documents({"status": "menunggu"}),
-        "pembayaran_pending": col("payments").count_documents({"status": "menunggu"}),
-        "sertifikat_pending": len(accepted_past) - certified,
-    }
-
-
-def _with_quota(upcoming):
-    ids = [ev["_id"] for ev in upcoming]
-    taken = {row["_id"]: row["n"] for row in col("registrations").aggregate([
-        {"$match": {"event_id": {"$in": ids}, "status": {"$ne": "ditolak"}}},
-        {"$group": {"_id": "$event_id", "n": {"$sum": 1}}},
-    ])}
-    for ev in upcoming:
-        ev["jumlah_terdaftar"] = taken.get(ev["_id"], 0)
-        kuota = ev.get("kuota") or 0
-        ev["persen_kuota"] = min(100, round(ev["jumlah_terdaftar"] * 100 / kuota)) if kuota else None
-    return upcoming
-
-
-def _recent_activities():
-    regs = list(col("registrations").find({}, {"user_id": 1, "event_id": 1, "tanggal_daftar": 1})
-                .sort("tanggal_daftar", -1).limit(RECENT_LIMIT))
-    pays = list(col("payments").find({"tanggal_upload": {"$exists": True}}, {"registration_id": 1, "tanggal_upload": 1})
-                .sort("tanggal_upload", -1).limit(RECENT_LIMIT))
-    pay_regs = {r["_id"]: r for r in col("registrations").find(
-        {"_id": {"$in": [p["registration_id"] for p in pays]}}, {"user_id": 1, "event_id": 1})}
-    items = [{"waktu": r["tanggal_daftar"], "aksi": "mendaftar", "user_id": r["user_id"], "event_id": r["event_id"]}
-             for r in regs]
-    for p in pays:
-        r = pay_regs.get(p["registration_id"])
-        if r:
-            items.append({"waktu": p["tanggal_upload"], "aksi": "mengunggah bukti bayar",
-                          "user_id": r["user_id"], "event_id": r["event_id"]})
-    items.sort(key=lambda i: i["waktu"], reverse=True)
-    items = items[:RECENT_LIMIT]
-    users = {u["_id"]: u.get("nama", "") for u in col("users").find(
-        {"_id": {"$in": [i["user_id"] for i in items]}}, {"nama": 1})}
-    events = {e["_id"]: e.get("judul", "") for e in col("events").find(
-        {"_id": {"$in": [i["event_id"] for i in items]}}, {"judul": 1})}
-    return [{"waktu": i["waktu"], "teks": f"{users.get(i['user_id'], 'Peserta')} {i['aksi']} · {events.get(i['event_id'], '-')}"}
-            for i in items]
-
-
 @bp.route("/")
 def index():
     today = date.today().isoformat()
     upcoming = _upcoming(today)
     context = {"upcoming": upcoming, "journey": [], "registered_ids": set(), "today": today}
     if current_user.is_authenticated and current_user.is_admin:
-        context["kpi"] = _admin_kpi(today)
-        context["upcoming"] = _with_quota(upcoming)
-        context["activities"] = _recent_activities()
+        overview = admin_overview(today)
+        totals, statuses = overview["totals"], overview["statuses"]
+        context.update(overview)
+        context["kpi"] = {"kegiatan": totals["events"], "peserta": totals["users"],
+                          "narasumber": totals["speakers"], "menunggu": statuses["menunggu"],
+                          "diterima": statuses["diterima"], "ditolak": statuses["ditolak"]}
+        context["tindakan"] = [r for r in overview["rows"] if r["menunggu"]]
+        context["pembayaran_pending"] = col("payments").count_documents({"status": "menunggu"})
     elif current_user.is_authenticated:
         registrations = list(col("registrations").find({"user_id": ObjectId(current_user.id)}).sort("tanggal_daftar", -1))
         context["journey"] = _journey(registrations, today)
