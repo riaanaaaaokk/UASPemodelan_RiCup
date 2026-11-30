@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block content %}<h1>Riwayat kegiatan saya</h1><div class="table-scroll"><table><thead><tr><th>Kegiatan</th><th>Tanggal</th><th>Status</th><th>Sertifikat</th></tr></thead><tbody>
+{% for item in items %}{% set event = events.get(item.event_id) %}{% if event %}<tr><td><a href="{{ url_for('master.event_detail', event_id=event._id) }}">{{ event.judul }}</a></td><td>{{ event.tanggal }}</td><td>{{ item.status }}</td><td>{% set certificate = certificates.get(item._id) %}{% if certificate and item.status == 'diterima' %}<a href="{{ url_for('documents.download_certificate', certificate_id=certificate._id) }}">Unduh sertifikat</a>{% else %}-{% endif %}</td></tr>{% endif %}{% endfor %}
+</tbody></table></div>{% endblock %}

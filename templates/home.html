@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% macro event_card(ev) -%}
+<a class="event-card" href="{{ url_for('master.event_detail', event_id=ev._id) }}">
+  <span class="event-card__meta">{{ ev.jenis|capitalize }}{% if ev.kategori_nama and ev.kategori_nama != '-' %} · {{ ev.kategori_nama }}{% endif %}</span>
+  <strong>{{ ev.judul }}</strong>
+  <span>{{ ev.tanggal }}{% if ev.waktu_mulai %} · {{ ev.waktu_mulai }}{% endif %}{% if ev.lokasi %} · {{ ev.lokasi }}{% endif %}</span>
+  <span class="event-card__price">{% if ev.biaya and ev.biaya > 0 %}Berbayar{% else %}Gratis{% endif %}{% if registered_ids and ev._id in registered_ids %} · <strong>Sudah terdaftar</strong>{% endif %}</span>
+</a>
+{%- endmacro %}
+
+{% block content %}
+{% if not current_user.is_authenticated %}
+<section class="hero" aria-labelledby="hero-title">
+  <p class="eyebrow">Seminar &amp; Conference Management</p>
+  <h1 id="hero-title">Ikuti seminar dan konferensi, dari daftar sampai sertifikat.</h1>
+  <p class="lead">Lihat kegiatan yang akan datang, daftar dalam beberapa klik, pantau status pendaftaran dan pembayaran, lalu unduh materi dan sertifikat di satu tempat.</p>
+  <div class="hero__actions">
+    <a class="btn" href="{{ url_for('auth.register') }}">Daftar akun peserta</a>
+    <a class="btn btn--outline" href="{{ url_for('master.events') }}">Lihat semua kegiatan</a>
+  </div>
+</section>
+
+<section aria-labelledby="upcoming-title">
+  <h2 id="upcoming-title">Kegiatan yang akan datang</h2>
+  {% if upcoming %}
+  <div class="event-grid">{% for ev in upcoming %}{{ event_card(ev) }}{% endfor %}</div>
+  {% else %}
+  <div class="empty" role="status">Belum ada kegiatan yang akan datang. Silakan cek kembali nanti.</div>
+  {% endif %}
+</section>
+
+<section aria-labelledby="guest-flow">
+  <h2 id="guest-flow">Cara ikut kegiatan</h2>
+  <ol class="flow">
+    <li><strong>Buat akun.</strong> Daftar sebagai peserta. Gratis.</li>
+    <li><strong>Pilih kegiatan.</strong> Daftar dari halaman detail kegiatan.</li>
+    <li><strong>Tunggu verifikasi.</strong> Panitia menerima pendaftaran Anda.</li>
+    <li><strong>Bayar dan unggah makalah</strong> bila kegiatan memintanya.</li>
+    <li><strong>Ambil materi dan sertifikat</strong> dari halaman Riwayat saya.</li>
+  </ol>
+  <p><a href="{{ url_for('auth.login') }}">Sudah punya akun? Masuk</a></p>
+</section>
+
+{% elif current_user.is_admin %}
+<h1>Beranda admin</h1>
+<section aria-labelledby="upcoming-title">
+  <h2 id="upcoming-title">Kegiatan yang akan datang</h2>
+  {% if upcoming %}
+  <div class="event-grid">{% for ev in upcoming %}{{ event_card(ev) }}{% endfor %}</div>
+  {% else %}
+  <div class="empty" role="status">Belum ada kegiatan yang akan datang. <a href="{{ url_for('master.event_add') }}">Tambah kegiatan</a>.</div>
+  {% endif %}
+</section>
+
+<section aria-labelledby="admin-flow">
+  <h2 id="admin-flow">Alur kerja admin</h2>
+  <ol class="flow">
+    <li><strong>Siapkan data.</strong> Kategori, narasumber, lalu <a href="{{ url_for('master.event_add') }}">kegiatan</a>.</li>
+    <li><strong>Verifikasi pendaftar.</strong> Terima atau tolak di <a href="{{ url_for('participants.registrations') }}">Pendaftaran</a>.</li>
+    <li><strong>Verifikasi pembayaran.</strong> Untuk kegiatan berbayar, di <a href="{{ url_for('payments.payment_list') }}">Pembayaran</a>.</li>
+    <li><strong>Terbitkan sertifikat.</strong> Setelah kegiatan selesai, di <a href="{{ url_for('participants.registrations') }}">Pendaftaran</a>.</li>
+    <li><strong>Pantau.</strong> Ringkasan di <a href="{{ url_for('reports.dashboard') }}">Dashboard</a>.</li>
+  </ol>
+</section>
+
+<section aria-labelledby="admin-features">
+  <h2 id="admin-features">Semua fitur admin</h2>
+  <div class="feature-grid">
+    <a class="feature-card" href="{{ url_for('reports.dashboard') }}"><strong>Dashboard</strong><span>Ringkasan kegiatan, peserta, dan sertifikat</span></a>
+    <a class="feature-card" href="{{ url_for('master.event_add') }}"><strong>Tambah kegiatan</strong><span>Buat seminar atau konferensi baru</span></a>
+    <a class="feature-card" href="{{ url_for('master.events') }}"><strong>Kelola kegiatan</strong><span>Daftar, edit, jadwal, dan materi kegiatan</span></a>
+    <a class="feature-card" href="{{ url_for('participants.registrations') }}"><strong>Pendaftaran</strong><span>Terima atau tolak pendaftar, terbitkan sertifikat</span></a>
+    <a class="feature-card" href="{{ url_for('payments.payment_list') }}"><strong>Pembayaran</strong><span>Verifikasi bukti pembayaran</span></a>
+    <a class="feature-card" href="{{ url_for('participants.participants') }}"><strong>Peserta</strong><span>Kelola data akun peserta</span></a>
+    <a class="feature-card" href="{{ url_for('master.speaker_list') }}"><strong>Narasumber</strong><span>Kelola data narasumber</span></a>
+    <a class="feature-card" href="{{ url_for('master.categories') }}"><strong>Kategori</strong><span>Kelola kategori kegiatan</span></a>
+    <a class="feature-card" href="{{ url_for('notifications.index') }}"><strong>Notifikasi</strong><span>Lihat pemberitahuan terbaru</span></a>
+  </div>
+</section>
+
+{% else %}
+<h1>Beranda saya</h1>
+
+<section aria-labelledby="journey-title">
+  <h2 id="journey-title">Progres kegiatan saya</h2>
+  {% if journey %}
+  {% for j in journey %}
+  <article class="record journey">
+    <header class="journey__head">
+      <h3><a href="{{ url_for('master.event_detail', event_id=j.event._id) }}">{{ j.event.judul }}</a></h3>
+      <span class="hint">{{ j.event.tanggal }}{% if j.event.lokasi %} · {{ j.event.lokasi }}{% endif %}</span>
+    </header>
+    <ol class="steps" aria-label="Langkah untuk {{ j.event.judul }}">
+      {% for s in j.steps %}
+      <li class="step step--{{ s.state }}">
+        <span class="step__icon" aria-hidden="true">{{ {'done':'✓','current':'●','pending':'○','rejected':'✕'}[s.state] }}</span>
+        <span class="step__label">{{ s.label }}</span>
+        <span class="sr-only">({{ {'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s.state] }})</span>
+        <span class="step__note">{{ s.note }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    <p class="next-step"><strong>Langkah berikutnya:</strong> {{ j.next }}</p>
+
+    {% if j.accepted %}
+    <div class="journey__links">
+      <a class="pill" href="{{ url_for('documents.ticket', registration_id=j.reg._id) }}">Kartu peserta</a>
+      {% for m in j.materials %}<a class="pill" href="{{ url_for('materials.download', material_id=m._id) }}">Materi: {{ m.judul }}</a>{% endfor %}
+      {% if j.cert %}<a class="pill pill--success" href="{{ url_for('documents.download_certificate', certificate_id=j.cert._id) }}">Unduh sertifikat</a>{% endif %}
+    </div>
+    {% if not j.materials %}<p class="hint">Materi akan muncul di sini setelah panitia mengunggahnya.</p>{% endif %}
+    {% endif %}
+    <p><a href="{{ url_for('participants.mine') }}">Kelola pembayaran dan makalah →</a></p>
+  </article>
+  {% endfor %}
+  {% else %}
+  <div class="empty" role="status">Anda belum mendaftar kegiatan. Mulai dari daftar kegiatan yang akan datang di bawah.</div>
+  {% endif %}
+</section>
+
+<section aria-labelledby="certs-title">
+  <h2 id="certs-title">Sertifikat saya</h2>
+  {% if certificates %}
+  <div class="cert-grid">
+    {% for j in certificates %}
+    <div class="cert-card">
+      <strong>{{ j.event.judul }}</strong>
+      <span class="hint">{{ j.event.tanggal }}</span>
+      <span class="hint">Nomor: {{ j.cert.nomor }}</span>
+      <div class="journey__links">
+        <a class="pill pill--success" href="{{ url_for('documents.download_certificate', certificate_id=j.cert._id) }}">Unduh PDF</a>
+        <a class="pill" href="{{ url_for('documents.verify', code=j.cert.kode_verifikasi) }}">Verifikasi</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty" role="status">Sertifikat akan muncul di sini setelah panitia menerbitkannya.</div>
+  {% endif %}
+</section>
+
+<section aria-labelledby="upcoming-title">
+  <h2 id="upcoming-title">Kegiatan yang akan datang</h2>
+  {% if upcoming %}
+  <div class="event-grid">{% for ev in upcoming %}{{ event_card(ev) }}{% endfor %}</div>
+  <p><a href="{{ url_for('master.events') }}">Lihat semua kegiatan →</a></p>
+  {% else %}
+  <div class="empty" role="status">Belum ada kegiatan yang akan datang.</div>
+  {% endif %}
+</section>
+
+<section aria-labelledby="participant-flow">
+  <h2 id="participant-flow">Alur mengikuti kegiatan</h2>
+  <ol class="flow">
+    <li><strong>Pilih kegiatan.</strong> Daftar dari halaman detail kegiatan.</li>
+    <li><strong>Tunggu verifikasi.</strong> Panitia menerima atau menolak pendaftaran Anda.</li>
+    <li><strong>Bayar (jika berbayar).</strong> Unggah bukti di <a href="{{ url_for('participants.mine') }}">Pendaftaran saya</a>.</li>
+    <li><strong>Hadir.</strong> Gunakan kartu peserta dan unduh materi.</li>
+    <li><strong>Sertifikat.</strong> Unduh di atas setelah panitia menerbitkannya.</li>
+  </ol>
+</section>
+
+<section aria-labelledby="participant-features">
+  <h2 id="participant-features">Menu cepat</h2>
+  <div class="feature-grid">
+    <a class="feature-card" href="{{ url_for('master.events') }}"><strong>Cari kegiatan</strong><span>Lihat dan daftar ke seminar atau konferensi</span></a>
+    <a class="feature-card" href="{{ url_for('participants.mine') }}"><strong>Pendaftaran saya</strong><span>Status, pembayaran, makalah, dan kartu peserta</span></a>
+    <a class="feature-card" href="{{ url_for('participants.history') }}"><strong>Riwayat saya</strong><span>Kegiatan yang sudah diikuti</span></a>
+    <a class="feature-card" href="{{ url_for('notifications.index') }}"><strong>Notifikasi</strong><span>Pemberitahuan dari panitia</span></a>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Kategori kegiatan</h1>
+<form method="post" action="{{ url_for('master.category_add') }}" class="inline"><label>Nama kategori <input name="nama" required></label><button>Tambah</button></form>
+<table><thead><tr><th>Nama</th><th>Tindakan</th></tr></thead><tbody>
+{% for item in items %}<tr><td><form class="inline" method="post" action="{{ url_for('master.category_edit', category_id=item._id) }}"><input name="nama" value="{{ item.nama }}" required><button>Simpan</button></form></td><td><form method="post" action="{{ url_for('master.category_delete', category_id=item._id) }}" onsubmit="return confirm('Hapus kategori?')"><button>Hapus</button></form></td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

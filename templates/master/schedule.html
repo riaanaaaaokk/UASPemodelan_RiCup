@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="{{ url_for('master.event_detail', event_id=event._id) }}">← {{ event.judul }}</a></p>
+<h1>Kelola rundown dan panitia</h1>
+<h2>Narasumber dan moderator</h2>
+<form method="post" action="{{ url_for('master.assign_speaker', event_id=event._id) }}" class="inline"><label>Nama <select name="speaker_id">{% for person in speakers %}<option value="{{ person._id }}">{{ person.nama }}</option>{% endfor %}</select></label><label>Peran <select name="peran"><option value="narasumber">Narasumber</option><option value="moderator">Moderator</option></select></label><button>Pasangkan</button></form>
+<ul>{% for link in links %}{% for person in speakers if person._id == link.speaker_id %}<li>{{ person.nama }} — {{ link.peran }} <form class="inline" method="post" action="{{ url_for('master.unassign_speaker', event_id=event._id, link_id=link._id) }}" onsubmit="return confirm('Yakin ingin menghapus data ini? Tindakan ini tidak bisa dibatalkan.')"><button>Lepas</button></form></li>{% endfor %}{% endfor %}</ul>
+<h2>Tambah sesi</h2>
+<form method="post" class="form">
+<label>Judul sesi <input name="judul" required></label><label>Mulai <input type="time" name="waktu_mulai" required></label><label>Selesai <input type="time" name="waktu_selesai" required></label>
+<label>Narasumber <select name="speaker_id"><option value="">—</option>{% for person in speakers %}<option value="{{ person._id }}">{{ person.nama }}</option>{% endfor %}</select></label>
+<label>Moderator <select name="moderator_id"><option value="">—</option>{% for person in speakers %}<option value="{{ person._id }}">{{ person.nama }}</option>{% endfor %}</select></label><button>Tambah sesi</button></form>
+<h2>Sesi saat ini</h2>
+{% for s in sessions %}<form class="inline session" method="post" action="{{ url_for('master.session_edit', event_id=event._id, session_id=s._id) }}">
+<label>Judul <input name="judul" required value="{{ s.judul }}"></label><label>Mulai <input type="time" name="waktu_mulai" required value="{{ s.waktu_mulai }}"></label><label>Selesai <input type="time" name="waktu_selesai" required value="{{ s.waktu_selesai }}"></label>
+<label>Narasumber <select name="speaker_id"><option value="">—</option>{% for person in speakers %}<option value="{{ person._id }}" {{ 'selected' if person._id == s.speaker_id }}>{{ person.nama }}</option>{% endfor %}</select></label>
+<label>Moderator <select name="moderator_id"><option value="">—</option>{% for person in speakers %}<option value="{{ person._id }}" {{ 'selected' if person._id == s.moderator_id }}>{{ person.nama }}</option>{% endfor %}</select></label><button>Simpan</button></form>
+<form method="post" action="{{ url_for('master.session_delete', event_id=event._id, session_id=s._id) }}" onsubmit="return confirm('Yakin ingin menghapus data ini? Tindakan ini tidak bisa dibatalkan.')"><button>Hapus sesi</button></form>
+{% else %}<p>Belum ada sesi.</p>{% endfor %}
+<h2>Panitia</h2><form class="inline" method="post" action="{{ url_for('master.committee_add', event_id=event._id) }}"><label>Nama <input name="nama" required></label><label>Jabatan <input name="jabatan" required></label><button>Tambah</button></form>
+<ul>{% for person in committee %}<li>{{ person.nama }} — {{ person.jabatan }} <form class="inline" method="post" action="{{ url_for('master.committee_delete', event_id=event._id, committee_id=person._id) }}" onsubmit="return confirm('Yakin ingin menghapus data ini? Tindakan ini tidak bisa dibatalkan.')"><button>Hapus</button></form></li>{% endfor %}</ul>
+{% endblock %}

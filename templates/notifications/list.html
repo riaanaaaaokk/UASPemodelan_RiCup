@@ -1,0 +1,2 @@
+{% extends "base.html" %}
+{% block content %}<h1>Notifikasi</h1><form method="post" action="{{ url_for('notifications.read_all') }}"><button>Tandai sudah dibaca</button></form><div class="records">{% for item in items %}<article class="record"><strong>{{ item.judul }}</strong><p>{{ item.pesan }}</p><small>{{ item.tanggal.strftime('%Y-%m-%d %H:%M') }}</small></article>{% else %}<p>Belum ada notifikasi.</p>{% endfor %}</div>{% endblock %}

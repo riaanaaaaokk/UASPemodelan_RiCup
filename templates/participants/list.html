@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Peserta</h1><p><a href="{{ url_for('participants.participant_add') }}">Tambah peserta</a></p>
+<div class="table-scroll"><table><thead><tr><th>Nama</th><th>NIM/NIP</th><th>Email</th><th>Telepon</th><th>Institusi</th><th>Tindakan</th></tr></thead><tbody>
+{% for item in items %}<tr><td>{{ item.nama }}</td><td>{{ item.nim_nip }}</td><td>{{ item.email }}</td><td>{{ item.no_telp }}</td><td>{{ item.institusi }}</td><td><a href="{{ url_for('participants.participant_edit', user_id=item._id) }}">Ubah</a> <form method="post" action="{{ url_for('participants.participant_delete', user_id=item._id) }}" onsubmit="return confirm('Hapus peserta?')"><button>Hapus</button></form></td></tr>{% else %}<tr><td colspan="6">Belum ada peserta.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if pages > 1 %}<nav class="pagination" aria-label="Halaman peserta">{% if page > 1 %}<a href="{{ url_for('participants.participants', page=page-1) }}">← Sebelumnya</a>{% endif %}<span>Halaman {{ page }} dari {{ pages }}</span>{% if page < pages %}<a href="{{ url_for('participants.participants', page=page+1) }}">Berikutnya →</a>{% endif %}</nav>{% endif %}
+{% endblock %}

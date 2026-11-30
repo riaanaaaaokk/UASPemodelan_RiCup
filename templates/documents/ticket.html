@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="record" id="ticket">
+  <h1>Kartu peserta / E-ticket</h1>
+  <dl>
+    <dt>Nama</dt><dd>{{ user.nama }}</dd>
+    <dt>Kegiatan</dt><dd>{{ event.judul }}</dd>
+    <dt>Tanggal</dt><dd>{{ event.tanggal }}</dd>
+    <dt>Waktu</dt><dd>{{ event.waktu_mulai }}–{{ event.waktu_selesai }}</dd>
+    <dt>Lokasi</dt><dd>{{ event.lokasi }}</dd>
+    <dt>ID registrasi</dt><dd>{{ registration._id }}</dd>
+  </dl>
+  <p>QR registrasi tersedia di PDF e-ticket.</p>
+</article>
+<a href="{{ url_for('documents.ticket_pdf', registration_id=registration._id) }}">Unduh PDF e-ticket</a>
+<button type="button" onclick="window.print()">Cetak kartu</button>
+{% endblock %}

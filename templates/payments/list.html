@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Verifikasi pembayaran</h1>
+<div class="table-scroll"><table><thead><tr><th>Peserta</th><th>Kegiatan</th><th>Foto bukti</th><th>Status</th><th>Tindakan</th></tr></thead><tbody>
+{% for item in items %}{% set reg = registrations.get(item.registration_id) %}
+<tr><td>{{ users[reg.user_id].nama if reg and reg.user_id in users else '-' }}</td><td>{{ events[reg.event_id].judul if reg and reg.event_id in events else '-' }}</td><td><a href="{{ url_for('payments.photo', payment_id=item._id) }}" target="_blank" rel="noopener">Lihat foto</a></td><td>{{ item.status }}</td><td>{% if item.status == 'menunggu' %}<form method="post" action="{{ url_for('payments.verify', payment_id=item._id) }}" class="inline"><button name="status" value="diterima">Terima</button><button name="status" value="ditolak">Tolak</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5">Belum ada bukti pembayaran.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

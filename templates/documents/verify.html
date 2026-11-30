@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Validasi sertifikat</h1>
+<p>Sertifikat ini tercatat di sistem.</p>
+<dl><dt>Nomor</dt><dd>{{ certificate.nomor }}</dd><dt>Peserta</dt><dd>{{ user.nama }}</dd><dt>Kegiatan</dt><dd>{{ event.judul }}</dd><dt>Tanggal kegiatan</dt><dd>{{ event.tanggal }}</dd><dt>Tanggal terbit</dt><dd>{{ certificate.tanggal_terbit.strftime('%Y-%m-%d') }}</dd></dl>
+{% endblock %}

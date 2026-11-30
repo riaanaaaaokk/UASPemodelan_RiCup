@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('register_title') }}</h1>
+<form method="post" class="form">
+  <label>{{ t('label_nama') }}
+    <input type="text" name="nama" required>
+  </label>
+  <label>{{ t('label_email') }}
+    <input type="email" name="email" required>
+  </label>
+  <label>{{ t('label_password') }}
+    <input type="password" name="password" required>
+  </label>
+  <label>{{ t('label_nim_nip') }}
+    <input type="text" name="nim_nip">
+  </label>
+  <label>{{ t('label_no_telp') }}
+    <input type="text" name="no_telp">
+  </label>
+  <label>{{ t('label_institusi') }}
+    <input type="text" name="institusi">
+  </label>
+  <button type="submit">{{ t('btn_register') }}</button>
+</form>
+{% endblock %}

@@ -1,0 +1,34 @@
+"""Ulasan kegiatan oleh peserta dengan pendaftaran diterima."""
+from datetime import datetime
+
+from bson import ObjectId
+from flask import Blueprint, abort, flash, redirect, request, url_for
+from flask_login import current_user, login_required
+
+from db import col
+from routes.master import required_record
+
+bp = Blueprint("reviews", __name__)
+
+
+@bp.post("/events/<event_id>/reviews")
+@login_required
+def submit(event_id):
+    if current_user.role != "peserta":
+        abort(403)
+    event = required_record("events", event_id)
+    if not col("registrations").find_one({"event_id": event["_id"], "user_id": ObjectId(current_user.id),
+                                           "status": "diterima"}):
+        abort(403)
+    try:
+        rating = int(request.form.get("rating", ""))
+    except ValueError:
+        abort(400)
+    comment = request.form.get("komentar", "").strip()
+    if not 1 <= rating <= 5 or len(comment) > 1000:
+        abort(400)
+    col("reviews").update_one({"event_id": event["_id"], "user_id": ObjectId(current_user.id)},
+                               {"$set": {"rating": rating, "komentar": comment, "tanggal": datetime.now()}},
+                               upsert=True)
+    flash("Ulasan disimpan.", "success")
+    return redirect(url_for("master.event_detail", event_id=event_id))
