@@ -15,8 +15,8 @@
 <h2>Narasumber dan moderator</h2>
 {% if links %}<ul>{% for link in links %}{% set person = speakers.get(link.speaker_id) %}{% if person %}<li>{{ person.nama }} — {{ link.peran }} ({{ person.institusi }}) {% if person.foto %}<img class="avatar" alt="Foto {{ person.nama }}" src="{{ url_for('static', filename='uploads/speakers/' + person.foto) }}">{% endif %}<p>{{ person.jabatan }} · {{ person.profil }}</p></li>{% endif %}{% endfor %}</ul>{% else %}<p>Belum ada narasumber.</p>{% endif %}
 <h2>Panitia</h2><ul>{% for person in committee %}<li>{{ person.nama }} — {{ person.jabatan }}</li>{% else %}<li>Belum ada panitia.</li>{% endfor %}</ul>
-<h2>Rundown</h2><table><thead><tr><th>Waktu</th><th>Sesi</th><th>Narasumber</th><th>Moderator</th></tr></thead><tbody>
-{% for s in sessions %}<tr><td>{{ s.waktu_mulai }}–{{ s.waktu_selesai }}</td><td>{{ s.judul }}</td><td>{{ speakers[s.speaker_id].nama if s.speaker_id in speakers else '-' }}</td><td>{{ speakers[s.moderator_id].nama if s.moderator_id in speakers else '-' }}</td></tr>{% else %}<tr><td colspan="4">Belum ada sesi.</td></tr>{% endfor %}
+<h2>Rundown</h2><table><thead><tr><th>Block</th><th>Waktu</th><th>Durasi (menit)</th><th>Agenda</th></tr></thead><tbody>
+{% for r in rundown %}<tr><td>{% if loop.previtem is not defined or loop.previtem.blok != r.blok %}{{ r.blok }}{% endif %}</td><td>{{ r.mulai }}–{{ r.selesai }}</td><td>{{ r.durasi }}</td><td>{{ r.judul }}</td></tr>{% else %}<tr><td colspan="4">Belum ada sesi.</td></tr>{% endfor %}
 </tbody></table>
 <h2>Rating dan komentar</h2>
 {% if average is not none %}<p>Rata-rata: {{ '%.1f'|format(average) }}/5 ({{ reviews|length }} ulasan)</p>{% else %}<p>Belum ada ulasan.</p>{% endif %}

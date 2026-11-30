@@ -1,12 +1,15 @@
 """Master data kegiatan: kategori, kegiatan, narasumber, panitia dan rundown."""
 import re
-from datetime import datetime
+from datetime import datetime, time
+from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
 
 from bson import ObjectId
 from bson.errors import InvalidId
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Font
 from flask_login import current_user, login_required
 from pymongo.errors import DuplicateKeyError
 
@@ -188,7 +191,7 @@ def event_detail(event_id):
         {"event_id": event["_id"], "user_id": ObjectId(current_user.id), "status": "diterima"}))
     return render_template("master/event_detail.html", event=event,
                            category=category, links=links, speakers=speakers,
-                           sessions=sessions, committee=committee, reviews=reviews, reviewers=reviewers,
+                           sessions=sessions, rundown=rundown_view(sessions), committee=committee, reviews=reviews, reviewers=reviewers,
                            can_review=can_review, average=(sum(r["rating"] for r in reviews) / len(reviews) if reviews else None))
 
 
@@ -378,6 +381,108 @@ def session_edit(event_id, session_id):
 def session_delete(event_id, session_id):
     required_record("events", event_id)
     col("sessions").delete_one({"_id": oid(session_id), "event_id": oid(event_id)})
+    return redirect(url_for("master.schedule", event_id=event_id))
+
+
+RUNDOWN_COLUMNS = {"block": "blok", "waktu mulai": "mulai", "waktu selesai": "selesai", "agenda": "judul"}
+
+
+def parse_clock(value):
+    if isinstance(value, (datetime, time)):
+        return value.strftime("%H:%M")
+    if isinstance(value, str):
+        try:
+            return datetime.strptime(value.strip(), "%H:%M").strftime("%H:%M")
+        except ValueError:
+            return None
+    return None
+
+
+def duration_minutes(start, end):
+    start_h, start_m = map(int, start.split(":"))
+    end_h, end_m = map(int, end.split(":"))
+    return (end_h * 60 + end_m) - (start_h * 60 + start_m)
+
+
+def rundown_view(sessions):
+    return [{"blok": s.get("blok", ""), "mulai": s["waktu_mulai"], "selesai": s["waktu_selesai"],
+             "durasi": duration_minutes(s["waktu_mulai"], s["waktu_selesai"]), "judul": s["judul"]}
+            for s in sessions]
+
+
+def read_rundown(upload, event):
+    try:
+        workbook = load_workbook(upload, read_only=True, data_only=True)
+    except Exception:
+        return None, ["File tidak bisa dibaca. Gunakan format .xlsx."]
+    rows = list(workbook.active.iter_rows(values_only=True))
+    workbook.close()
+    if not rows:
+        return None, ["File kosong."]
+    header = [str(c).strip().lower() if c is not None else "" for c in rows[0]]
+    missing = [name.title() for name in RUNDOWN_COLUMNS if name not in header]
+    if missing:
+        return None, ["Kolom tidak ditemukan: " + ", ".join(missing)]
+    index = {RUNDOWN_COLUMNS[name]: header.index(name) for name in RUNDOWN_COLUMNS}
+    sessions, errors = [], []
+    for number, row in enumerate(rows[1:], start=2):
+        values = {field: row[i] if i < len(row) else None for field, i in index.items()}
+        if all(v in (None, "") for v in values.values()):
+            continue
+        judul = str(values["judul"] or "").strip()
+        mulai = parse_clock(values["mulai"])
+        selesai = parse_clock(values["selesai"])
+        if not judul or mulai is None or selesai is None or mulai >= selesai:
+            errors.append(f"Baris {number}: agenda wajib diisi, waktu harus HH:MM dan mulai lebih awal dari selesai.")
+            continue
+        if mulai < event["waktu_mulai"] or selesai > event["waktu_selesai"]:
+            errors.append(f"Baris {number}: waktu di luar jam kegiatan {event['waktu_mulai']}–{event['waktu_selesai']}.")
+            continue
+        sessions.append({"blok": str(values["blok"] or "").strip(), "judul": judul,
+                         "waktu_mulai": mulai, "waktu_selesai": selesai})
+    if errors:
+        return None, errors
+    if not sessions:
+        return None, ["Tidak ada baris rundown di file."]
+    return sessions, []
+
+
+@bp.get("/admin/rundown-template.xlsx")
+@admin
+def rundown_template():
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Rundown"
+    sheet.append(["Block", "Waktu Mulai", "Waktu Selesai", "Agenda"])
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+    sheet.append(["Pre-Opening", "07:45", "09:15", "OC Preparation & Briefing"])
+    sheet.append(["Opening", "09:40", "09:45", "Opening by MC"])
+    stream = BytesIO()
+    workbook.save(stream)
+    stream.seek(0)
+    return send_file(stream, as_attachment=True,
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                     download_name="template-rundown.xlsx")
+
+
+@bp.post("/admin/events/<event_id>/rundown/import")
+@admin
+def rundown_import(event_id):
+    event = required_record("events", event_id)
+    upload = request.files.get("file")
+    if not upload or not upload.filename.lower().endswith(".xlsx"):
+        flash("Unggah file .xlsx.", "error")
+        return redirect(url_for("master.schedule", event_id=event_id))
+    rows, errors = read_rundown(upload, event)
+    if errors:
+        for message in errors[:10]:
+            flash(message, "error")
+        return redirect(url_for("master.schedule", event_id=event_id))
+    col("sessions").delete_many({"event_id": event["_id"]})
+    col("sessions").insert_many([{**row, "event_id": event["_id"], "speaker_id": None, "moderator_id": None}
+                                 for row in rows])
+    flash(f"Rundown diperbarui: {len(rows)} sesi.", "success")
     return redirect(url_for("master.schedule", event_id=event_id))
 
 
