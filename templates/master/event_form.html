@@ -12,6 +12,8 @@
   <label>Selesai <input type="time" name="waktu_selesai" required value="{{ item.waktu_selesai if item else '' }}"></label>
   <label>Lokasi / tautan webinar <input name="lokasi" value="{{ item.lokasi if item else '' }}"></label>
   <label>Biaya (Rp) <input type="number" min="0" name="biaya" required value="{{ item.biaya if item else '0' }}"></label>
+  <label>Kuota peserta <input type="number" min="0" name="kuota" value="{{ item.kuota if item and item.kuota else '' }}"><small class="hint">Kosongkan atau isi 0 jika tanpa batas.</small></label>
+  <label>Batas waktu bayar <input type="date" name="batas_bayar" value="{{ item.batas_bayar if item and item.batas_bayar else '' }}"><small class="hint">Untuk kegiatan berbayar. Kosongkan jika tidak ada.</small></label>
   <button>{{ 'Simpan' if item else 'Tambah' }}</button>
 </form>
 {% endblock %}

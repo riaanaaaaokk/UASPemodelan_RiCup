@@ -166,7 +166,14 @@ def event_form():
         datetime.strptime(end, "%H:%M")
     except ValueError:
         abort(400)
-    if not title or cost is None or kind not in ("seminar", "workshop", "webinar", "konferensi") or start >= end:
+    quota = positive_cost(form.get("kuota", "0") or "0")
+    payment_deadline = form.get("batas_bayar", "").strip()
+    try:
+        if payment_deadline:
+            datetime.strptime(payment_deadline, "%Y-%m-%d")
+    except ValueError:
+        abort(400)
+    if not title or cost is None or quota is None or kind not in ("seminar", "workshop", "webinar", "konferensi") or start >= end:
         abort(400)
     return {
         "judul": title, "tema": form.get("tema", "").strip(),
@@ -174,6 +181,7 @@ def event_form():
         "kategori_id": category["_id"], "tanggal": date,
         "waktu_mulai": start, "waktu_selesai": end,
         "lokasi": form.get("lokasi", "").strip(), "biaya": cost,
+        "kuota": quota, "batas_bayar": payment_deadline,
     }
 
 
