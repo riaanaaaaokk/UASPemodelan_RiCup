@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="{{ url_for('home.index') }}">← Beranda</a></p>
+<h1>Semua sertifikat saya</h1>
+{% if items %}
+<div class="cert-grid">
+  {% for j in items %}
+  <div class="cert-card">
+    <strong>{{ j.event.judul }}</strong>
+    <span class="hint">{{ j.event.tanggal }}</span>
+    <span class="hint">Nomor: {{ j.cert.nomor }}</span>
+    <div class="journey__links">
+      <a class="pill pill--success" href="{{ url_for('documents.download_certificate', certificate_id=j.cert._id) }}">Unduh PDF</a>
+      <a class="pill" href="{{ url_for('documents.verify', code=j.cert.kode_verifikasi) }}">Verifikasi</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty" role="status">Belum ada sertifikat.</div>
+{% endif %}
+{% endblock %}

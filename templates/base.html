@@ -14,8 +14,18 @@
       <a href="{{ url_for('home.index') }}" {{ 'aria-current="page"' if request.endpoint == 'home.index' }}>{{ t('nav_home') }}</a>
       <a href="{{ url_for('master.events') }}" {{ 'aria-current="page"' if request.endpoint and request.endpoint.startswith('master.event') }}>{{ t('nav_events') }}</a>
       {% if current_user.is_authenticated %}
-        {% if current_user.is_admin %}<a href="{{ url_for('reports.dashboard') }}">{{ t('nav_dashboard') }}</a><a href="{{ url_for('master.categories') }}">{{ t('nav_categories') }}</a><a href="{{ url_for('master.speaker_list') }}">{{ t('nav_speakers') }}</a><a href="{{ url_for('participants.participants') }}">{{ t('nav_participants') }}</a><a href="{{ url_for('participants.registrations') }}">{{ t('nav_registrations') }}</a><a href="{{ url_for('payments.payment_list') }}">{{ t('nav_payments') }}</a>{% else %}<a href="{{ url_for('participants.mine') }}">{{ t('nav_my_registrations') }}</a><a href="{{ url_for('participants.history') }}">{{ t('nav_history') }}</a>{% endif %}
-        <a href="{{ url_for('notifications.index') }}">{{ t('nav_notifications') }}{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</a>
+        {% if current_user.is_admin %}
+        <a href="{{ url_for('reports.dashboard') }}">{{ t('nav_dashboard') }}</a>
+        <details class="nav-dropdown">
+          <summary>Master Data</summary>
+          <div class="nav-dropdown__menu">
+            <a href="{{ url_for('master.categories') }}">{{ t('nav_categories') }}</a>
+            <a href="{{ url_for('master.speaker_list') }}">{{ t('nav_speakers') }}</a>
+          </div>
+        </details>
+        <a href="{{ url_for('participants.participants') }}">{{ t('nav_participants') }}</a><a href="{{ url_for('participants.registrations') }}">{{ t('nav_registrations') }}</a><a href="{{ url_for('payments.payment_list') }}">{{ t('nav_payments') }}</a>
+        {% else %}<a href="{{ url_for('participants.mine') }}">{{ t('nav_my_registrations') }}</a><a href="{{ url_for('participants.history') }}">{{ t('nav_history') }}</a>{% endif %}
+        <a class="nav-notif" href="{{ url_for('notifications.index') }}">{{ t('nav_notifications') }}{% if unread_notifications %} <span class="nav-badge" aria-label="{{ t('nav_unread', count=unread_notifications) }}">{{ unread_notifications }}</span>{% endif %}</a>
         <a class="nav-logout" href="{{ url_for('auth.logout') }}">{{ t('nav_logout') }}</a>
       {% else %}
         <a href="{{ url_for('auth.login') }}">{{ t('nav_login') }}</a>
