@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ 'Ubah' if item else 'Tambah' }} peserta</h1>
+<h1>{{ t('edit_participant') if item else t('create_participant') }}</h1>
 <form method="post" class="form">
-<label>Nama <input name="nama" required value="{{ item.nama if item else '' }}"></label>
-<label>NIM/NIP <input name="nim_nip" value="{{ item.nim_nip if item else '' }}"></label>
+<label>{{ t('Nama') }} <input name="nama" required value="{{ item.nama if item else '' }}"></label>
+<label>{{ t('NIM/NIP') }} <input name="nim_nip" value="{{ item.nim_nip if item else '' }}"></label>
 <label>Email <input type="email" name="email" required value="{{ item.email if item else '' }}"></label>
-{% if not item %}<label>Password awal <input type="password" name="password" required></label>{% endif %}
-<label>Telepon <input name="no_telp" value="{{ item.no_telp if item else '' }}"></label>
-<label>Institusi <input name="institusi" value="{{ item.institusi if item else '' }}"></label>
-<button>Simpan</button></form>
+{% if not item %}<label>{{ t('Password awal') }} <input type="password" name="password" required></label>{% endif %}
+<label>{{ t('Telepon') }} <input name="no_telp" value="{{ item.no_telp if item else '' }}"></label>
+<label>{{ t('Institusi') }} <input name="institusi" value="{{ item.institusi if item else '' }}"></label>
+<button>{{ t('Simpan') }}</button></form>
 {% endblock %}

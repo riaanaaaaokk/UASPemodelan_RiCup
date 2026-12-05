@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ 'Ubah' if item else 'Tambah' }} narasumber</h1>
+<h1>{{ t('edit_speaker') if item else t('create_speaker') }}</h1>
 <form method="post" enctype="multipart/form-data" class="form">
-<label>Nama <input name="nama" required value="{{ item.nama if item else '' }}"></label>
-<label>Foto (JPG/PNG, maksimal 10 MB) <input type="file" name="foto" accept="image/jpeg,image/png"></label>
+<label>{{ t('Nama') }} <input name="nama" required value="{{ item.nama if item else '' }}"></label>
+<label>{{ t('speaker_photo') }} <input type="file" name="foto" accept="image/jpeg,image/png"></label>
 {% if item and item.foto %}<img class="avatar" src="{{ url_for('static', filename='uploads/speakers/' + item.foto) }}" alt="Foto {{ item.nama }}">{% endif %}
-<label>Institusi <input name="institusi" value="{{ item.institusi if item else '' }}"></label>
-<label>Jabatan <input name="jabatan" value="{{ item.jabatan if item else '' }}"></label>
-<label>Profil singkat <textarea name="profil">{{ item.profil if item else '' }}</textarea></label>
-<button>{{ 'Simpan' if item else 'Tambah' }}</button>
+<label>{{ t('Institusi') }} <input name="institusi" value="{{ item.institusi if item else '' }}"></label>
+<label>{{ t('Jabatan') }} <input name="jabatan" value="{{ item.jabatan if item else '' }}"></label>
+<label>{{ t('Profil singkat') }} <textarea name="profil">{{ item.profil if item else '' }}</textarea></label>
+<button>{{ t('Simpan') if item else t('Tambah') }}</button>
 </form>
 {% endblock %}

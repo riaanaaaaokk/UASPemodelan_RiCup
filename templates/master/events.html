@@ -1,22 +1,22 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Daftar kegiatan</h1>
-{% if current_user.is_authenticated and current_user.is_admin %}<p><a href="{{ url_for('master.event_add') }}">Tambah kegiatan</a></p>{% endif %}
+<h1>{{ t('nav_events') }}</h1>
+{% if current_user.is_authenticated and current_user.is_admin %}<p><a href="{{ url_for('master.event_add') }}">{{ t('Tambah kegiatan') }}</a></p>{% endif %}
 <form method="get" class="filters">
-  <label>Judul <input name="judul" value="{{ filters.get('judul', '') }}"></label>
-  <label>Kategori <select name="kategori"><option value="">Semua</option>{% for cat in categories %}<option value="{{ cat._id }}" {{ 'selected' if filters.get('kategori') == cat._id|string }}>{{ cat.nama }}</option>{% endfor %}</select></label>
-  <label>Dari <input type="date" name="dari" value="{{ filters.get('dari', '') }}"></label>
-  <label>Sampai <input type="date" name="sampai" value="{{ filters.get('sampai', '') }}"></label>
-  <label>Narasumber <input name="narasumber" value="{{ filters.get('narasumber', '') }}"></label>
-  <button>Cari</button><a href="{{ url_for('master.events') }}">Reset</a>
+  <label>{{ t('Judul') }} <input name="judul" value="{{ filters.get('judul', '') }}"></label>
+  <label>{{ t('Kategori') }} <select name="kategori"><option value="">{{ t('Semua') }}</option>{% for cat in categories %}<option value="{{ cat._id }}" {{ 'selected' if filters.get('kategori') == cat._id|string }}>{{ cat.nama }}</option>{% endfor %}</select></label>
+  <label>{{ t('Dari') }} <input type="date" name="dari" value="{{ filters.get('dari', '') }}"></label>
+  <label>{{ t('Sampai') }} <input type="date" name="sampai" value="{{ filters.get('sampai', '') }}"></label>
+  <label>{{ t('Narasumber') }} <input name="narasumber" value="{{ filters.get('narasumber', '') }}"></label>
+  <button>{{ t('Cari') }}</button><a href="{{ url_for('master.events') }}">{{ t('Reset') }}</a>
 </form>
-<p>{{ total }} kegiatan ditemukan.</p>
-{% if items %}<div class="table-scroll"><table><thead><tr><th>Judul</th><th>Jenis</th><th>Kategori</th><th>Tanggal</th><th>Lokasi</th></tr></thead><tbody>
-{% for item in items %}<tr><td><a href="{{ url_for('master.event_detail', event_id=item._id) }}">{{ item.judul }}</a></td><td>{{ item.jenis }}</td><td>{{ item.kategori_nama }}</td><td>{{ item.tanggal }} {{ item.waktu_mulai }}</td><td>{{ item.lokasi }}</td></tr>{% endfor %}
-</tbody></table></div>{% else %}<div class="empty" role="status">Tidak ada kegiatan yang sesuai. Coba ubah filter atau <a href="{{ url_for('master.events') }}">reset pencarian</a>.</div>{% endif %}
-{% if pages > 1 %}<nav class="pagination" aria-label="Halaman kegiatan">
-{% if page > 1 %}<a href="{{ url_for('master.events', page=page-1, **filters) }}">← Sebelumnya</a>{% endif %}
-<span>Halaman {{ page }} dari {{ pages }}</span>
-{% if page < pages %}<a href="{{ url_for('master.events', page=page+1, **filters) }}">Berikutnya →</a>{% endif %}
+<p>{{ t('events_found', count=total) }}</p>
+{% if items %}<div class="table-scroll"><table><thead><tr><th>{{ t('Judul') }}</th><th>{{ t('Jenis') }}</th><th>{{ t('Kategori') }}</th><th>{{ t('Tanggal') }}</th><th>{{ t('Lokasi') }}</th></tr></thead><tbody>
+{% for item in items %}<tr><td><a href="{{ url_for('master.event_detail', event_id=item._id) }}">{{ item.judul }}</a></td><td>{{ display_label(item.jenis) }}</td><td>{{ item.kategori_nama }}</td><td>{{ item.tanggal }} {{ item.waktu_mulai }}</td><td>{{ item.lokasi }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<div class="empty" role="status">{{ t('Tidak ada kegiatan yang sesuai. Coba ubah filter atau') }} <a href="{{ url_for('master.events') }}">{{ t('reset pencarian') }}</a>.</div>{% endif %}
+{% if pages > 1 %}<nav class="pagination" aria-label="{{ t('Halaman') }} {{ t('nav_events') }}">
+{% if page > 1 %}<a href="{{ url_for('master.events', page=page-1, **filters) }}">{{ t('← Sebelumnya') }}</a>{% endif %}
+<span>{{ t('pagination', page=page, pages=pages) }}</span>
+{% if page < pages %}<a href="{{ url_for('master.events', page=page+1, **filters) }}">{{ t('Berikutnya →') }}</a>{% endif %}
 </nav>{% endif %}
 {% endblock %}

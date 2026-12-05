@@ -4,7 +4,7 @@ from io import BytesIO
 from uuid import uuid4
 
 from bson import ObjectId
-from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
 from gridfs import GridFS, NoFile
 from reportlab.lib.pagesizes import A4
@@ -13,12 +13,17 @@ from reportlab.pdfgen import canvas
 import qrcode
 
 from db import col, database
+from i18n import DEFAULT_LANG, get_lang, translate
 from middleware import role_required
 from routes.master import oid, required_record
 
 bp = Blueprint("documents", __name__)
 files = GridFS(database, collection="document_files")
 MAX_PAPER = 10 * 1024 * 1024
+
+
+def _t(key, **kwargs):
+    return translate(key, get_lang(session), **kwargs)
 
 
 def admin(view):
@@ -32,26 +37,29 @@ def registration_for_user(registration_id):
     return registration
 
 
-def pdf_bytes(registration, event, user, number, code):
+def pdf_bytes(registration, event, user, number, code, lang=DEFAULT_LANG):
+    def pdf_text(key, **kwargs):
+        return translate(key, lang, **kwargs)
+
     stream = BytesIO()
     pdf = canvas.Canvas(stream, pagesize=A4)
     width, height = A4
-    pdf.setTitle("Sertifikat " + number)
+    pdf.setTitle(pdf_text("certificate_pdf_title") + " " + number)
     pdf.setFont("Helvetica-Bold", 22)
-    pdf.drawCentredString(width / 2, height - 150, "SERTIFIKAT KEIKUTSERTAAN")
+    pdf.drawCentredString(width / 2, height - 150, pdf_text("certificate_pdf_title"))
     pdf.setFont("Helvetica", 13)
-    pdf.drawCentredString(width / 2, height - 205, "Diberikan kepada")
+    pdf.drawCentredString(width / 2, height - 205, pdf_text("certificate_pdf_recipient"))
     pdf.setFont("Helvetica-Bold", 18)
     pdf.drawCentredString(width / 2, height - 245, user["nama"])
     pdf.setFont("Helvetica", 13)
-    pdf.drawCentredString(width / 2, height - 290, f"atas keikutsertaan dalam kegiatan {event['judul']}")
-    pdf.drawCentredString(width / 2, height - 320, f"Tanggal: {event['tanggal']}")
-    pdf.drawString(72, 90, f"Nomor: {number}")
+    pdf.drawCentredString(width / 2, height - 290, pdf_text("certificate_pdf_body", event=event["judul"]))
+    pdf.drawCentredString(width / 2, height - 320, f"{pdf_text('pdf_date')}: {event['tanggal']}")
+    pdf.drawString(72, 90, f"{pdf_text('pdf_number')}: {number}")
     qr = qrcode.make(url_for("documents.verify", code=code, _external=True))
     qr_stream = BytesIO(); qr.save(qr_stream, format="PNG"); qr_stream.seek(0)
     from reportlab.lib.utils import ImageReader
     pdf.drawImage(ImageReader(qr_stream), width - 160, 50, 90, 90)
-    pdf.drawString(width - 160, 38, "Scan untuk validasi")
+    pdf.drawString(width - 160, 38, pdf_text("pdf_scan_validate"))
     pdf.showPage(); pdf.save(); stream.seek(0)
     return stream.read()
 
@@ -79,7 +87,7 @@ def upload_paper(registration_id):
         "tanggal_upload": datetime.now()}, upsert=True)
     if old and old.get("file_id"):
         files.delete(old["file_id"])
-    flash("Makalah PDF berhasil diunggah.", "success")
+    flash(_t("msg_paper_uploaded"), "success")
     return redirect(url_for("participants.mine"))
 
 
@@ -106,14 +114,14 @@ def issue_certificate(registration_id):
     old = col("certificates").find_one({"registration_id": registration["_id"]})
     number = old["nomor"] if old else "CERT-" + datetime.now().strftime("%Y%m%d") + "-" + uuid4().hex[:8].upper()
     code = old["kode_verifikasi"] if old else uuid4().hex
-    content = pdf_bytes(registration, event, user, number, code)
+    content = pdf_bytes(registration, event, user, number, code, get_lang(session))
     file_id = files.put(content, content_type="application/pdf")
     col("certificates").replace_one({"registration_id": registration["_id"]}, {
         "registration_id": registration["_id"], "nomor": number, "kode_verifikasi": code,
         "file_id": file_id, "tanggal_terbit": datetime.now()}, upsert=True)
     if old and old.get("file_id"):
         files.delete(old["file_id"])
-    flash("Sertifikat berhasil diterbitkan.", "success")
+    flash(_t("msg_certificate_issued"), "success")
     return redirect(url_for("participants.registrations"))
 
 
@@ -152,16 +160,16 @@ def ticket_pdf(registration_id):
     stream = BytesIO()
     pdf = canvas.Canvas(stream, pagesize=A4)
     width, height = A4
-    pdf.setTitle("E-ticket " + str(registration["_id"]))
+    pdf.setTitle(_t("ticket_pdf_title") + " " + str(registration["_id"]))
     pdf.setFont("Helvetica-Bold", 22)
-    pdf.drawString(72, height - 100, "KARTU PESERTA / E-TICKET")
+    pdf.drawString(72, height - 100, _t("ticket_pdf_title"))
     pdf.setFont("Helvetica", 12)
     for index, (label, value) in enumerate((
-        ("Nama", user["nama"]), ("Kegiatan", event["judul"]),
-        ("Tanggal", event["tanggal"]),
-        ("Waktu", f"{event['waktu_mulai']} - {event['waktu_selesai']}"),
-        ("Lokasi", event.get("lokasi", "")),
-        ("ID registrasi", str(registration["_id"])),
+        (_t("ticket_pdf_name"), user["nama"]), (_t("ticket_pdf_event"), event["judul"]),
+        (_t("ticket_pdf_date"), event["tanggal"]),
+        (_t("ticket_pdf_time"), f"{event['waktu_mulai']} - {event['waktu_selesai']}"),
+        (_t("ticket_pdf_location"), event.get("lokasi", "")),
+        (_t("ticket_pdf_registration_id"), str(registration["_id"])),
     )):
         pdf.drawString(72, height - 150 - index * 30, f"{label}: {value}"[:95])
     qr = qrcode.make(url_for("documents.ticket", registration_id=registration["_id"], _external=True))
@@ -169,7 +177,7 @@ def ticket_pdf(registration_id):
     qr.save(qr_stream, format="PNG")
     qr_stream.seek(0)
     pdf.drawImage(ImageReader(qr_stream), 72, height - 470, 120, 120)
-    pdf.drawString(72, height - 490, "Scan untuk melihat pendaftaran (perlu login).")
+    pdf.drawString(72, height - 490, _t("ticket_pdf_scan"))
     pdf.showPage()
     pdf.save()
     stream.seek(0)
@@ -197,7 +205,7 @@ def upload_certificate(registration_id):
         "file_id": file_id, "tanggal_terbit": datetime.now(), "sumber": "unggahan admin"}, upsert=True)
     if old and old.get("file_id"):
         files.delete(old["file_id"])
-    flash("Sertifikat berhasil diunggah.", "success")
+    flash(_t("msg_certificate_uploaded"), "success")
     return redirect(url_for("participants.registrations"))
 
 

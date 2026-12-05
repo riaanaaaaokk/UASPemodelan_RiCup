@@ -2,13 +2,18 @@
 from datetime import datetime
 
 from bson import ObjectId
-from flask import Blueprint, abort, flash, redirect, request, url_for
+from flask import Blueprint, abort, flash, redirect, request, session, url_for
 from flask_login import current_user, login_required
 
 from db import col
+from i18n import get_lang, translate
 from routes.master import required_record
 
 bp = Blueprint("reviews", __name__)
+
+
+def _t(key, **kwargs):
+    return translate(key, get_lang(session), **kwargs)
 
 
 @bp.post("/events/<event_id>/reviews")
@@ -30,5 +35,5 @@ def submit(event_id):
     col("reviews").update_one({"event_id": event["_id"], "user_id": ObjectId(current_user.id)},
                                {"$set": {"rating": rating, "komentar": comment, "tanggal": datetime.now()}},
                                upsert=True)
-    flash("Ulasan disimpan.", "success")
+    flash(_t("msg_review_saved"), "success")
     return redirect(url_for("master.event_detail", event_id=event_id))

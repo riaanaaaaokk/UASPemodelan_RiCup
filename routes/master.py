@@ -7,17 +7,22 @@ from uuid import uuid4
 
 from bson import ObjectId
 from bson.errors import InvalidId
-from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, session, url_for
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font
 from flask_login import current_user, login_required
 from pymongo.errors import DuplicateKeyError
 
 from db import col
+from i18n import DEFAULT_LANG, get_lang, translate
 from middleware import role_required
 
 bp = Blueprint("master", __name__)
 PHOTO_DIR = Path(__file__).resolve().parent.parent / "static" / "uploads" / "speakers"
+
+
+def _t(key, **kwargs):
+    return translate(key, get_lang(session), **kwargs)
 
 
 def oid(value):
@@ -63,7 +68,7 @@ def category_add():
     try:
         col("categories").insert_one({"nama": name})
     except DuplicateKeyError:
-        flash("Kategori sudah ada.", "error")
+        flash(_t("msg_category_exists"), "error")
     return redirect(url_for("master.categories"))
 
 
@@ -77,7 +82,7 @@ def category_edit(category_id):
     try:
         col("categories").update_one({"_id": item["_id"]}, {"$set": {"nama": name}})
     except DuplicateKeyError:
-        flash("Kategori sudah ada.", "error")
+        flash(_t("msg_category_exists"), "error")
     return redirect(url_for("master.categories"))
 
 
@@ -86,7 +91,7 @@ def category_edit(category_id):
 def category_delete(category_id):
     item = required_record("categories", category_id)
     if col("events").find_one({"kategori_id": item["_id"]}):
-        flash("Kategori masih digunakan kegiatan.", "error")
+        flash(_t("msg_category_in_use"), "error")
     else:
         col("categories").delete_one({"_id": item["_id"]})
     return redirect(url_for("master.categories"))
@@ -218,7 +223,7 @@ def event_edit(event_id):
 def event_delete(event_id):
     item = required_record("events", event_id)
     if col("registrations").find_one({"event_id": item["_id"]}):
-        flash("Kegiatan masih memiliki pendaftar.", "error")
+        flash(_t("msg_event_has_registrations"), "error")
     else:
         for name in ("event_speakers", "sessions", "committees", "reviews"):
             col(name).delete_many({"event_id": item["_id"]})
@@ -418,19 +423,19 @@ def rundown_view(sessions):
             for s in sessions]
 
 
-def read_rundown(upload, event):
+def read_rundown(upload, event, lang=DEFAULT_LANG):
     try:
         workbook = load_workbook(upload, read_only=True, data_only=True)
     except Exception:
-        return None, ["File tidak bisa dibaca. Gunakan format .xlsx."]
+        return None, [translate("msg_rundown_file_unreadable", lang)]
     rows = list(workbook.active.iter_rows(values_only=True))
     workbook.close()
     if not rows:
-        return None, ["File kosong."]
+        return None, [translate("msg_rundown_file_empty", lang)]
     header = [str(c).strip().lower() if c is not None else "" for c in rows[0]]
     missing = [name.title() for name in RUNDOWN_COLUMNS if name not in header]
     if missing:
-        return None, ["Kolom tidak ditemukan: " + ", ".join(missing)]
+        return None, [translate("msg_rundown_missing_columns", lang, columns=", ".join(missing))]
     index = {RUNDOWN_COLUMNS[name]: header.index(name) for name in RUNDOWN_COLUMNS}
     sessions, errors = [], []
     for number, row in enumerate(rows[1:], start=2):
@@ -441,17 +446,18 @@ def read_rundown(upload, event):
         mulai = parse_clock(values["mulai"])
         selesai = parse_clock(values["selesai"])
         if not judul or mulai is None or selesai is None or mulai >= selesai:
-            errors.append(f"Baris {number}: agenda wajib diisi, waktu harus HH:MM dan mulai lebih awal dari selesai.")
+            errors.append(translate("msg_rundown_row_invalid", lang, row=number))
             continue
         if mulai < event["waktu_mulai"] or selesai > event["waktu_selesai"]:
-            errors.append(f"Baris {number}: waktu di luar jam kegiatan {event['waktu_mulai']}–{event['waktu_selesai']}.")
+            errors.append(translate("msg_rundown_outside_event", lang, row=number,
+                                    start=event["waktu_mulai"], end=event["waktu_selesai"]))
             continue
         sessions.append({"blok": str(values["blok"] or "").strip(), "judul": judul,
                          "waktu_mulai": mulai, "waktu_selesai": selesai})
     if errors:
         return None, errors
     if not sessions:
-        return None, ["Tidak ada baris rundown di file."]
+        return None, [translate("msg_rundown_no_rows", lang)]
     return sessions, []
 
 
@@ -480,9 +486,9 @@ def rundown_import(event_id):
     event = required_record("events", event_id)
     upload = request.files.get("file")
     if not upload or not upload.filename.lower().endswith(".xlsx"):
-        flash("Unggah file .xlsx.", "error")
+        flash(_t("msg_rundown_file_required"), "error")
         return redirect(url_for("master.schedule", event_id=event_id))
-    rows, errors = read_rundown(upload, event)
+    rows, errors = read_rundown(upload, event, get_lang(session))
     if errors:
         for message in errors[:10]:
             flash(message, "error")
@@ -490,7 +496,7 @@ def rundown_import(event_id):
     col("sessions").delete_many({"event_id": event["_id"]})
     col("sessions").insert_many([{**row, "event_id": event["_id"], "speaker_id": None, "moderator_id": None}
                                  for row in rows])
-    flash(f"Rundown diperbarui: {len(rows)} sesi.", "success")
+    flash(_t("msg_rundown_updated", count=len(rows)), "success")
     return redirect(url_for("master.schedule", event_id=event_id))
 
 

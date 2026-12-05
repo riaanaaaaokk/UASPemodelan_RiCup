@@ -3,17 +3,22 @@ from datetime import datetime
 from io import BytesIO
 
 from bson import ObjectId
-from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
 from gridfs import GridFS, NoFile
 
 from db import col, database
+from i18n import get_lang, translate
 from middleware import role_required
 from routes.master import oid, required_record
 
 bp = Blueprint("materials", __name__)
 files = GridFS(database, collection="material_files")
 MAX_MATERIAL = 10 * 1024 * 1024
+
+
+def _t(key, **kwargs):
+    return translate(key, get_lang(session), **kwargs)
 
 
 def admin(view):
@@ -51,7 +56,7 @@ def upload(event_id):
         "file_id": file_id, "tanggal_upload": datetime.now()}, upsert=True)
     if old:
         files.delete(old["file_id"])
-    flash("Materi berhasil diunggah.", "success")
+    flash(_t("msg_material_uploaded"), "success")
     return redirect(url_for("materials.index", event_id=event_id))
 
 

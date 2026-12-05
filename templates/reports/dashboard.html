@@ -1,22 +1,22 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Dashboard admin</h1>
-<div class="record"><p>Kegiatan: {{ totals.events }} · Peserta: {{ totals.users }} · Narasumber: {{ totals.speakers }}</p>
-<p>Pendaftaran — Menunggu: {{ statuses.menunggu }} · Diterima: {{ statuses.diterima }} · Ditolak: {{ statuses.ditolak }}</p></div>
+<h1>{{ t('Dashboard admin') }}</h1>
+<div class="record"><p>{{ t('Kegiatan') }}: {{ totals.events }} · {{ t('Peserta') }}: {{ totals.users }} · {{ t('Narasumber') }}: {{ totals.speakers }}</p>
+<p>{{ t('Pendaftaran') }} — {{ t('Menunggu') }}: {{ statuses.menunggu }} · {{ t('Diterima') }}: {{ statuses.diterima }} · {{ t('Ditolak') }}: {{ statuses.ditolak }}</p></div>
 
-<h2>Status kegiatan</h2>
-<div class="table-scroll"><table><thead><tr><th>Kegiatan</th><th>Tanggal</th><th>Status kegiatan</th><th>Total daftar</th><th>Diterima</th><th>Menunggu</th><th>Ditolak</th><th>Sertifikat terbit</th><th>Materi</th><th>Laporan</th></tr></thead><tbody>
+<h2>{{ t('Status kegiatan') }}</h2>
+<div class="table-scroll"><table><thead><tr><th>{{ t('Kegiatan') }}</th><th>{{ t('Tanggal') }}</th><th>{{ t('Status kegiatan') }}</th><th>{{ t('Total daftar') }}</th><th>{{ t('Diterima') }}</th><th>{{ t('Menunggu') }}</th><th>{{ t('Ditolak') }}</th><th>{{ t('Sertifikat terbit') }}</th><th>{{ t('Materi') }}</th><th>{{ t('Laporan') }}</th></tr></thead><tbody>
 {% for row in rows %}<tr>
-  <td>{{ row.event.judul }}</td><td>{{ row.event.tanggal }}</td><td>{{ row.state }}</td>
+  <td>{{ row.event.judul }}</td><td>{{ row.event.tanggal }}</td><td>{{ display_label(row.state) }}</td>
   <td>{{ row.total }}</td><td>{{ row.diterima }}</td><td>{{ row.menunggu }}</td><td>{{ row.ditolak }}</td><td>{{ row.sertifikat }}/{{ row.diterima }}</td><td>{{ row.materi }}</td>
-  <td><a href="{{ url_for('reports.report', event_id=row.event._id) }}">Lihat</a></td>
-</tr>{% else %}<tr><td colspan="10">Belum ada kegiatan.</td></tr>{% endfor %}
+  <td><a href="{{ url_for('reports.report', event_id=row.event._id) }}">{{ t('Lihat') }}</a></td>
+</tr>{% else %}<tr><td colspan="10">{{ t('Belum ada kegiatan.') }}</td></tr>{% endfor %}
 </tbody></table></div>
 
-<h2>Peserta yang disetujui per kegiatan</h2>
+<h2>{{ t('Peserta yang disetujui per kegiatan') }}</h2>
 {% for event in events if approved_by_event.get(event._id) %}
-<details><summary>{{ event.judul }} ({{ approved_by_event[event._id]|length }} peserta)</summary>
+<details><summary>{{ event.judul }} ({{ approved_by_event[event._id]|length }} {{ t('peserta') }})</summary>
 <ul>{% for person in approved_by_event[event._id] %}<li>{{ person.nama }} — {{ person.email }}</li>{% endfor %}</ul>
 </details>
-{% else %}<p>Belum ada pendaftaran yang disetujui.</p>{% endfor %}
+{% else %}<p>{{ t('Belum ada pendaftaran yang disetujui.') }}</p>{% endfor %}
 {% endblock %}

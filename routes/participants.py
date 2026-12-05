@@ -2,17 +2,22 @@
 from datetime import date, datetime
 
 from bson import ObjectId
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import generate_password_hash
 
 from db import col
+from i18n import get_lang, translate
 from middleware import role_required
 from routes.master import oid, required_record
 from routes.notifications import add_notification, notify_registration_status
 
 bp = Blueprint("participants", __name__)
+
+
+def _t(key, **kwargs):
+    return translate(key, get_lang(session), **kwargs)
 
 
 def admin(view):
@@ -59,7 +64,7 @@ def participant_add():
         try:
             col("users").insert_one(data)
         except DuplicateKeyError:
-            flash("Email sudah digunakan.", "error")
+            flash(_t("msg_email_taken"), "error")
         else:
             return redirect(url_for("participants.participants"))
     return render_template("participants/form.html", item=None)
@@ -75,7 +80,7 @@ def participant_edit(user_id):
         try:
             col("users").update_one({"_id": item["_id"]}, {"$set": participant_form()})
         except DuplicateKeyError:
-            flash("Email sudah digunakan.", "error")
+            flash(_t("msg_email_taken"), "error")
         else:
             return redirect(url_for("participants.participants"))
     return render_template("participants/form.html", item=item)
@@ -88,7 +93,7 @@ def participant_delete(user_id):
     if item["role"] != "peserta":
         abort(404)
     if col("registrations").find_one({"user_id": item["_id"]}):
-        flash("Peserta masih memiliki pendaftaran; hapus pendaftarannya terlebih dahulu.", "error")
+        flash(_t("msg_participant_has_registrations"), "error")
     else:
         col("users").delete_one({"_id": item["_id"], "role": "peserta"})
     return redirect(url_for("participants.participants"))
@@ -101,19 +106,19 @@ def register_event(event_id):
         abort(403)
     event = required_record("events", event_id)
     if event["tanggal"] < datetime.now().strftime("%Y-%m-%d"):
-        flash("Pendaftaran kegiatan yang telah lewat ditutup.", "error")
+        flash(_t("msg_event_past"), "error")
     else:
         try:
             col("registrations").insert_one({"user_id": ObjectId(current_user.id),
                 "event_id": event["_id"], "status": "menunggu", "tanggal_daftar": datetime.now()})
         except DuplicateKeyError:
-            flash("Anda sudah terdaftar pada kegiatan ini.", "error")
+            flash(_t("msg_already_registered"), "error")
         else:
             admin_user = col("users").find_one({"role": "admin"})
             if admin_user:
                 add_notification(admin_user["_id"], "Pendaftaran baru",
                                  f"Pendaftaran baru untuk {event['judul']}.", "registration", event["_id"])
-            flash("Pendaftaran berhasil; menunggu verifikasi.", "success")
+            flash(_t("msg_registration_success"), "success")
     return redirect(url_for("master.event_detail", event_id=event_id))
 
 

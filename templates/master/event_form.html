@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ 'Ubah' if item else 'Tambah' }} kegiatan</h1>
+<h1>{{ t('edit_event') if item else t('create_event') }}</h1>
 <form method="post" class="form">
-  <label>Judul <input name="judul" required value="{{ item.judul if item else '' }}"></label>
-  <label>Tema <input name="tema" value="{{ item.tema if item else '' }}"></label>
-  <label>Deskripsi <textarea name="deskripsi">{{ item.deskripsi if item else '' }}</textarea></label>
-  <label>Jenis <select name="jenis" required>{% for kind in ['seminar', 'workshop', 'webinar', 'konferensi'] %}<option value="{{ kind }}" {{ 'selected' if item and item.jenis == kind }}>{{ kind|capitalize }}</option>{% endfor %}</select></label>
-  <label>Kategori <select name="kategori_id" required>{% for cat in categories %}<option value="{{ cat._id }}" {{ 'selected' if item and item.kategori_id == cat._id }}>{{ cat.nama }}</option>{% endfor %}</select></label>
-  <label>Tanggal <input type="date" name="tanggal" required value="{{ item.tanggal if item else '' }}"></label>
-  <label>Mulai <input type="time" name="waktu_mulai" required value="{{ item.waktu_mulai if item else '' }}"></label>
-  <label>Selesai <input type="time" name="waktu_selesai" required value="{{ item.waktu_selesai if item else '' }}"></label>
-  <label>Lokasi / tautan webinar <input name="lokasi" value="{{ item.lokasi if item else '' }}"></label>
-  <label>Biaya (Rp) <input type="number" min="0" name="biaya" required value="{{ item.biaya if item else '0' }}"></label>
-  <label>Kuota peserta <input type="number" min="0" name="kuota" value="{{ item.kuota if item and item.kuota else '' }}"><small class="hint">Kosongkan atau isi 0 jika tanpa batas.</small></label>
-  <label>Batas waktu bayar <input type="date" name="batas_bayar" value="{{ item.batas_bayar if item and item.batas_bayar else '' }}"><small class="hint">Untuk kegiatan berbayar. Kosongkan jika tidak ada.</small></label>
+  <label>{{ t('Judul') }} <input name="judul" required value="{{ item.judul if item else '' }}"></label>
+  <label>{{ t('Tema') }} <input name="tema" value="{{ item.tema if item else '' }}"></label>
+  <label>{{ t('Deskripsi') }} <textarea name="deskripsi">{{ item.deskripsi if item else '' }}</textarea></label>
+  <label>{{ t('Jenis') }} <select name="jenis" required>{% for kind in ['seminar', 'workshop', 'webinar', 'konferensi'] %}<option value="{{ kind }}" {{ 'selected' if item and item.jenis == kind }}>{{ display_label(kind) }}</option>{% endfor %}</select></label>
+  <label>{{ t('Kategori') }} <select name="kategori_id" required>{% for cat in categories %}<option value="{{ cat._id }}" {{ 'selected' if item and item.kategori_id == cat._id }}>{{ cat.nama }}</option>{% endfor %}</select></label>
+  <label>{{ t('Tanggal') }} <input type="date" name="tanggal" required value="{{ item.tanggal if item else '' }}"></label>
+  <label>{{ t('Mulai') }} <input type="time" name="waktu_mulai" required value="{{ item.waktu_mulai if item else '' }}"></label>
+  <label>{{ t('Selesai') }} <input type="time" name="waktu_selesai" required value="{{ item.waktu_selesai if item else '' }}"></label>
+  <label>{{ t('Lokasi / tautan webinar') }} <input name="lokasi" value="{{ item.lokasi if item else '' }}"></label>
+  <label>{{ t('Biaya (Rp)') }} <input type="number" min="0" name="biaya" required value="{{ item.biaya if item else '0' }}"></label>
+  <label>{{ t('Kuota peserta') }} <input type="number" min="0" name="kuota" value="{{ item.kuota if item and item.kuota else '' }}"><small class="hint">{{ t('Kosongkan atau isi 0 jika tanpa batas.') }}</small></label>
+  <label>{{ t('Batas waktu bayar') }} <input type="date" name="batas_bayar" value="{{ item.batas_bayar if item and item.batas_bayar else '' }}"><small class="hint">{{ t('Untuk kegiatan berbayar. Kosongkan jika tidak ada.') }}</small></label>
   <button>{{ 'Simpan' if item else 'Tambah' }}</button>
 </form>
 {% endblock %}

@@ -3,18 +3,23 @@ from datetime import datetime
 from io import BytesIO
 
 from bson import ObjectId
-from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
 from gridfs import GridFS, NoFile
 from PIL import Image, UnidentifiedImageError
 
 from db import col, database
+from i18n import get_lang, translate
 from middleware import role_required
 from routes.master import required_record
 
 bp = Blueprint("payments", __name__)
 files = GridFS(database, collection="payment_files")
 MAX_PHOTO = 5 * 1024 * 1024
+
+
+def _t(key, **kwargs):
+    return translate(key, get_lang(session), **kwargs)
 
 
 def owner_or_admin(payment):
@@ -67,7 +72,7 @@ def upload(registration_id):
         raise
     if old and old.get("bukti_file_id"):
         files.delete(old["bukti_file_id"])
-    flash("Foto bukti pembayaran diunggah. Menunggu verifikasi admin.", "success")
+    flash(_t("msg_payment_upload_success"), "success")
     return redirect(url_for("participants.mine"))
 
 
@@ -105,5 +110,5 @@ def verify(payment_id):
         abort(400)
     col("payments").update_one({"_id": payment["_id"]}, {"$set": {
         "status": status, "verified_by": ObjectId(current_user.id), "verified_at": datetime.now()}})
-    flash("Status pembayaran diperbarui.", "success")
+    flash(_t("msg_payment_updated"), "success")
     return redirect(url_for("payments.payment_list"))

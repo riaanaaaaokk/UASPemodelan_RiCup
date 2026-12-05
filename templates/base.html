@@ -16,7 +16,7 @@
       {% if current_user.is_authenticated %}
         {% if current_user.is_admin %}
         <details class="nav-dropdown">
-          <summary>Master Data</summary>
+          <summary>{{ t('Master Data') }}</summary>
           <div class="nav-dropdown__menu">
             <a href="{{ url_for('master.categories') }}">{{ t('nav_categories') }}</a>
             <a href="{{ url_for('master.speaker_list') }}">{{ t('nav_speakers') }}</a>
@@ -50,7 +50,7 @@
       f.addEventListener('submit', function (e) {
         if (e.defaultPrevented) return;
         var b = f.querySelector('button[type="submit"], button:not([type])');
-        if (b && !f.dataset.sent) { f.dataset.sent = '1'; b.disabled = true; b.dataset.label = b.textContent; b.textContent = 'Memproses...'; }
+        if (b && !f.dataset.sent) { f.dataset.sent = '1'; b.disabled = true; b.dataset.label = b.textContent; b.textContent = {{ t('Memproses...')|tojson }}; }
       });
     });
   </script>

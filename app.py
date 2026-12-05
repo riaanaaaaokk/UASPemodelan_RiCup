@@ -1,11 +1,11 @@
 import os
 
-from flask import Flask, session
+from flask import Flask, flash, g, redirect, render_template, session, url_for
 from flask_login import LoginManager, current_user
 from bson import ObjectId
 from db import col
 
-from i18n import get_lang, translate
+from i18n import display_label, get_lang, translate
 from models.user import get_user_by_id
 from routes import auth, home, master, participants, payments, documents, notifications, reviews, reports, materials
 
@@ -20,6 +20,12 @@ def load_user(user_id):
     return get_user_by_id(user_id)
 
 
+@login_manager.unauthorized_handler
+def unauthorized():
+    flash(translate("msg_login_required", get_lang(session)), "error")
+    return redirect(url_for(login_manager.login_view))
+
+
 def create_app():
     app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"), static_folder=os.path.join(BASE_DIR, "static"))
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-ganti-saat-deploy")
@@ -31,11 +37,32 @@ def create_app():
     @app.context_processor
     def inject_i18n():
         lang = get_lang(session)
+        unread_notifications = 0 if getattr(g, "rendering_http_error", False) else (
+            col("notifications").count_documents({"user_id": ObjectId(current_user.id), "dibaca": False})
+            if current_user.is_authenticated else 0
+        )
         return {
             "lang": lang,
             "t": lambda key, **kw: translate(key, lang, **kw),
-            "unread_notifications": col("notifications").count_documents({"user_id": ObjectId(current_user.id), "dibaca": False}) if current_user.is_authenticated else 0,
+            "display_label": lambda value: display_label(value, lang),
+            "unread_notifications": unread_notifications,
         }
+
+    @app.errorhandler(400)
+    @app.errorhandler(403)
+    @app.errorhandler(404)
+    @app.errorhandler(405)
+    @app.errorhandler(413)
+    @app.errorhandler(500)
+    def localized_http_error(error):
+        g.rendering_http_error = True
+        code = error.code
+        lang = get_lang(session)
+        return render_template(
+            "errors/http.html",
+            title=translate("error_title", lang, status=code),
+            message=translate(f"http_{code}", lang),
+        ), code
 
     app.register_blueprint(home.bp)
     app.register_blueprint(auth.bp)

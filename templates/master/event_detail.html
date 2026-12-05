@@ -1,25 +1,25 @@
 {% extends "base.html" %}
 {% block content %}
-<p><a href="{{ url_for('master.events') }}">← Daftar kegiatan</a></p>
+<p><a href="{{ url_for('master.events') }}">← {{ t('nav_events') }}</a></p>
 <h1>{{ event.judul }}</h1>
-<p><strong>{{ event.jenis|capitalize }} · {{ category.nama if category else '-' }}</strong></p>
-<p>Tema: {{ event.tema }}</p><p>{{ event.deskripsi }}</p>
-<dl><dt>Tanggal</dt><dd>{{ event.tanggal }}</dd><dt>Waktu</dt><dd>{{ event.waktu_mulai }}–{{ event.waktu_selesai }}</dd><dt>Lokasi</dt><dd>{{ event.lokasi }}</dd><dt>Biaya</dt><dd>Rp {{ event.biaya }}</dd></dl>
+<p><strong>{{ display_label(event.jenis) }} · {{ category.nama if category else '-' }}</strong></p>
+<p>{{ t('Tema') }}: {{ event.tema }}</p><p>{{ event.deskripsi }}</p>
+<dl><dt>{{ t('Tanggal') }}</dt><dd>{{ event.tanggal }}</dd><dt>{{ t('Waktu') }}</dt><dd>{{ event.waktu_mulai }}–{{ event.waktu_selesai }}</dd><dt>{{ t('Lokasi') }}</dt><dd>{{ event.lokasi }}</dd><dt>{{ t('Biaya') }}</dt><dd>Rp {{ event.biaya }}</dd></dl>
 {% if current_user.is_authenticated and current_user.is_admin %}
-<p><a href="{{ url_for('master.event_edit', event_id=event._id) }}">Ubah kegiatan</a> · <a href="{{ url_for('master.schedule', event_id=event._id) }}">Kelola rundown, narasumber dan panitia</a> · <a href="{{ url_for('reports.report', event_id=event._id) }}">Laporan peserta</a> · <a href="{{ url_for('materials.index', event_id=event._id) }}">Materi narasumber</a></p>
-<form method="post" action="{{ url_for('master.event_delete', event_id=event._id) }}" onsubmit="return confirm('Hapus kegiatan ini?')"><button>Hapus kegiatan</button></form>
+<p><a href="{{ url_for('master.event_edit', event_id=event._id) }}">{{ t('Ubah kegiatan') }}</a> · <a href="{{ url_for('master.schedule', event_id=event._id) }}">{{ t('Kelola rundown, narasumber dan panitia') }}</a> · <a href="{{ url_for('reports.report', event_id=event._id) }}">{{ t('Laporan peserta') }}</a> · <a href="{{ url_for('materials.index', event_id=event._id) }}">{{ t('Materi narasumber') }}</a></p>
+<form method="post" action="{{ url_for('master.event_delete', event_id=event._id) }}" onsubmit="return confirm({{ t('Hapus kegiatan ini?')|tojson }})"><button>{{ t('Hapus kegiatan') }}</button></form>
 {% endif %}
 {% if current_user.is_authenticated and not current_user.is_admin %}
-<form method="post" action="{{ url_for('participants.register_event', event_id=event._id) }}"><button>Daftar kegiatan</button></form>
-{% elif not current_user.is_authenticated %}<p><a href="{{ url_for('auth.login') }}">Masuk untuk mendaftar kegiatan</a></p>{% endif %}
-<h2>Narasumber dan moderator</h2>
-{% if links %}<ul>{% for link in links %}{% set person = speakers.get(link.speaker_id) %}{% if person %}<li>{{ person.nama }} — {{ link.peran }} ({{ person.institusi }}) {% if person.foto %}<img class="avatar" alt="Foto {{ person.nama }}" src="{{ url_for('static', filename='uploads/speakers/' + person.foto) }}">{% endif %}<p>{{ person.jabatan }} · {{ person.profil }}</p></li>{% endif %}{% endfor %}</ul>{% else %}<p>Belum ada narasumber.</p>{% endif %}
-<h2>Panitia</h2><ul>{% for person in committee %}<li>{{ person.nama }} — {{ person.jabatan }}</li>{% else %}<li>Belum ada panitia.</li>{% endfor %}</ul>
-<h2>Rundown</h2><table><thead><tr><th>Block</th><th>Waktu</th><th>Durasi (menit)</th><th>Agenda</th></tr></thead><tbody>
-{% for r in rundown %}<tr><td>{% if loop.previtem is not defined or loop.previtem.blok != r.blok %}{{ r.blok }}{% endif %}</td><td>{{ r.mulai }}–{{ r.selesai }}</td><td>{{ r.durasi }}</td><td>{{ r.judul }}</td></tr>{% else %}<tr><td colspan="4">Belum ada sesi.</td></tr>{% endfor %}
+<form method="post" action="{{ url_for('participants.register_event', event_id=event._id) }}"><button>{{ t('register_event') }}</button></form>
+{% elif not current_user.is_authenticated %}<p><a href="{{ url_for('auth.login') }}">{{ t('Masuk untuk mendaftar kegiatan') }}</a></p>{% endif %}
+<h2>{{ t('Narasumber dan moderator') }}</h2>
+{% if links %}<ul>{% for link in links %}{% set person = speakers.get(link.speaker_id) %}{% if person %}<li>{{ person.nama }} — {{ display_label(link.peran) }} ({{ person.institusi }}) {% if person.foto %}<img class="avatar" alt="{{ t('Foto') }} {{ person.nama }}" src="{{ url_for('static', filename='uploads/speakers/' + person.foto) }}">{% endif %}<p>{{ person.jabatan }} · {{ person.profil }}</p></li>{% endif %}{% endfor %}</ul>{% else %}<p>{{ t('Belum ada narasumber.') }}</p>{% endif %}
+<h2>{{ t('Panitia') }}</h2><ul>{% for person in committee %}<li>{{ person.nama }} — {{ person.jabatan }}</li>{% else %}<li>{{ t('Belum ada panitia.') }}</li>{% endfor %}</ul>
+<h2>{{ t('Rundown') }}</h2><table><thead><tr><th>{{ t('Block') }}</th><th>{{ t('Waktu') }}</th><th>{{ t('Durasi (menit)') }}</th><th>{{ t('Agenda') }}</th></tr></thead><tbody>
+{% for r in rundown %}<tr><td>{% if loop.previtem is not defined or loop.previtem.blok != r.blok %}{{ r.blok }}{% endif %}</td><td>{{ r.mulai }}–{{ r.selesai }}</td><td>{{ r.durasi }}</td><td>{{ r.judul }}</td></tr>{% else %}<tr><td colspan="4">{{ t('Belum ada sesi.') }}</td></tr>{% endfor %}
 </tbody></table>
-<h2>Rating dan komentar</h2>
-{% if average is not none %}<p>Rata-rata: {{ '%.1f'|format(average) }}/5 ({{ reviews|length }} ulasan)</p>{% else %}<p>Belum ada ulasan.</p>{% endif %}
-{% if can_review %}<form method="post" action="{{ url_for('reviews.submit', event_id=event._id) }}" class="form"><label>Rating<select name="rating" required>{% for value in range(1, 6) %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></label><label>Komentar<textarea name="komentar" maxlength="1000"></textarea></label><button>Simpan ulasan</button></form>{% endif %}
-{% for review in reviews %}<article class="record"><strong>{{ reviewers[review.user_id].nama if review.user_id in reviewers else 'Peserta' }} — {{ review.rating }}/5</strong><p>{{ review.komentar }}</p></article>{% endfor %}
+<h2>{{ t('Rating dan komentar') }}</h2>
+{% if average is not none %}<p>{{ t('Rata-rata:') }} {{ '%.1f'|format(average) }}/5 ({{ reviews|length }} {{ t('ulasan') }})</p>{% else %}<p>{{ t('Belum ada ulasan.') }}</p>{% endif %}
+{% if can_review %}<form method="post" action="{{ url_for('reviews.submit', event_id=event._id) }}" class="form"><label>{{ t('Rating') }}<select name="rating" required>{% for value in range(1, 6) %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></label><label>{{ t('Komentar') }}<textarea name="komentar" maxlength="1000"></textarea></label><button>{{ t('Simpan ulasan') }}</button></form>{% endif %}
+{% for review in reviews %}<article class="record"><strong>{{ reviewers[review.user_id].nama if review.user_id in reviewers else t('Peserta') }} — {{ review.rating }}/5</strong><p>{{ review.komentar }}</p></article>{% endfor %}
 {% endblock %}
