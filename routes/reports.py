@@ -53,6 +53,22 @@ def admin_overview(today):
             "approved_by_event": approved_by_event, "events": events}
 
 
+def report_rows(event_id):
+    event = required_record("events", event_id)
+    registrations = list(col("registrations").find(
+        {"event_id": event["_id"]}).sort("tanggal_daftar", -1))
+    user_ids = [registration["user_id"] for registration in registrations]
+    users = {
+        user["_id"]: user
+        for user in col("users").find(
+            {"_id": {"$in": user_ids}},
+            {"nama": 1, "nim_nip": 1, "email": 1, "no_telp": 1, "institusi": 1},
+        )
+    }
+    return event, [(registration, users.get(registration["user_id"]))
+                   for registration in registrations]
+
+
 @bp.get("/admin/dashboard")
 @admin
 def dashboard():

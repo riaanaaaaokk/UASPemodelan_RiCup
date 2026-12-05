@@ -8,36 +8,6 @@
 </head>
 <body>
   <a class="skip-link" href="#main">{{ t('skip_to_content') }}</a>
-<<<<<<< HEAD
-  <header class="topbar">
-    <a class="brand" href="{{ url_for('home.index') }}">{{ t('app_name') }}</a>
-    <nav>
-      <a href="{{ url_for('home.index') }}" {{ 'aria-current="page"' if request.endpoint == 'home.index' }}>{{ t('nav_home') }}</a>
-      <a href="{{ url_for('master.events') }}" {{ 'aria-current="page"' if request.endpoint and request.endpoint.startswith('master.event') }}>{{ t('nav_events') }}</a>
-      {% if current_user.is_authenticated %}
-        {% if current_user.is_admin %}
-        <details class="nav-dropdown">
-          <summary>{{ t('Master Data') }}</summary>
-          <div class="nav-dropdown__menu">
-            <a href="{{ url_for('master.categories') }}">{{ t('nav_categories') }}</a>
-            <a href="{{ url_for('master.speaker_list') }}">{{ t('nav_speakers') }}</a>
-          </div>
-        </details>
-        <a href="{{ url_for('participants.participants') }}">{{ t('nav_participants') }}</a><a href="{{ url_for('participants.registrations') }}">{{ t('nav_registrations') }}</a><a href="{{ url_for('payments.payment_list') }}">{{ t('nav_payments') }}</a>
-        {% else %}<a href="{{ url_for('participants.mine') }}">{{ t('nav_my_registrations') }}</a><a href="{{ url_for('participants.history') }}">{{ t('nav_history') }}</a>{% endif %}
-        <a class="nav-notif" href="{{ url_for('notifications.index') }}">{{ t('nav_notifications') }}{% if unread_notifications %} <span class="nav-badge" aria-label="{{ t('nav_unread', count=unread_notifications) }}">{{ unread_notifications }}</span>{% endif %}</a>
-        <a class="nav-logout" href="{{ url_for('auth.logout') }}">{{ t('nav_logout') }}</a>
-      {% else %}
-        <a href="{{ url_for('auth.login') }}">{{ t('nav_login') }}</a>
-        <a href="{{ url_for('auth.register') }}">{{ t('nav_register') }}</a>
-      {% endif %}
-      <span class="lang">
-        <a href="{{ url_for('auth.set_lang', code='id') }}" class="{{ 'active' if lang == 'id' }}">ID</a> |
-        <a href="{{ url_for('auth.set_lang', code='en') }}" class="{{ 'active' if lang == 'en' }}">EN</a>
-      </span>
-    </nav>
-  </header>
-=======
   {% set endpoint = request.endpoint or '' %}
   {% set is_events_page = endpoint.startswith('master.event') or endpoint in ['master.schedule', 'master.rundown_import', 'materials.index'] %}
   <div class="app-shell">
@@ -46,7 +16,6 @@
         <span class="brand-mark" aria-hidden="true">S</span>
         <span class="brand-name">{{ t('app_name') }}</span>
       </a>
->>>>>>> nougat-code-desain-modern-akademik
 
       <nav class="sidebar-nav" aria-label="{{ t('nav_section') }}">
         {% if current_user.is_authenticated and current_user.is_admin %}
