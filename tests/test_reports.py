@@ -6,6 +6,7 @@ from unittest.mock import patch
 os.environ.setdefault("MONGO_URI", "mongodb://127.0.0.1:27017/test")
 
 import app as app_module
+import routes.master as master
 import routes.reports as reports
 from bson import ObjectId
 from models.user import User
@@ -14,7 +15,17 @@ from openpyxl import load_workbook
 
 class Cursor(list):
     def sort(self, key, direction=1):
-        self[:] = sorted(self, key=lambda item: item.get(key), reverse=direction < 0)
+        keys = key if isinstance(key, list) else [(key, direction)]
+        for field, order in reversed(keys):
+            self[:] = sorted(self, key=lambda item: item.get(field), reverse=order < 0)
+        return self
+
+    def skip(self, count):
+        self[:] = self[count:]
+        return self
+
+    def limit(self, count):
+        self[:] = self[:count]
         return self
 
 
@@ -56,6 +67,8 @@ class ReportRouteTests(unittest.TestCase):
         self.user_id = ObjectId()
         self.event = {"_id": self.event_id, "judul": "Seminar Uji"}
         self.collections = {
+            "categories": Collection(),
+            "events": Collection(),
             "notifications": Collection(),
             "registrations": Collection([
                 {"_id": ObjectId(), "event_id": self.event_id, "user_id": self.user_id,
@@ -69,6 +82,7 @@ class ReportRouteTests(unittest.TestCase):
         }
         self.client = app_module.app.test_client()
         self.patches = [
+            patch.object(master, "col", self.col),
             patch.object(reports, "col", self.col),
             patch.object(reports, "required_record", self.required_record),
             patch.object(app_module, "col", self.col),
@@ -114,3 +128,17 @@ class ReportRouteTests(unittest.TestCase):
         rows = list(workbook.active.values)
         self.assertEqual(rows[1], ("Peserta Uji", "U-1", "peserta@example.test",
                                    "0812", "Kampus", "diterima"))
+
+    def test_event_list_uses_translated_labels(self):
+        with self.client.session_transaction() as session:
+            session["lang"] = "en"
+
+        response = self.client.get("/events")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Events", response.data)
+        self.assertIn(b"Title", response.data)
+        self.assertIn(b"events found.", response.data)
+        for key in (b"events_page_title", b"events_filter_title",
+                    b"events_search", b"events_result_count", b"events_no_results"):
+            self.assertNotIn(key, response.data)
