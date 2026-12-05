@@ -1,20 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-<<<<<<< HEAD
-<h1>{{ t('Dashboard admin') }}</h1>
-<div class="record"><p>{{ t('Kegiatan') }}: {{ totals.events }} · {{ t('Peserta') }}: {{ totals.users }} · {{ t('Narasumber') }}: {{ totals.speakers }}</p>
-<p>{{ t('Pendaftaran') }} — {{ t('Menunggu') }}: {{ statuses.menunggu }} · {{ t('Diterima') }}: {{ statuses.diterima }} · {{ t('Ditolak') }}: {{ statuses.ditolak }}</p></div>
-=======
-<div class="page-head"><h1>Dashboard admin</h1></div>
-<section class="dashboard-summary" aria-label="Ringkasan">
-  <div class="kpi"><span class="kpi__label">Kegiatan</span><strong class="kpi__value">{{ totals.events }}</strong></div>
-  <div class="kpi"><span class="kpi__label">Peserta</span><strong class="kpi__value">{{ totals.users }}</strong></div>
-  <div class="kpi"><span class="kpi__label">Narasumber</span><strong class="kpi__value">{{ totals.speakers }}</strong></div>
-  <div class="kpi kpi--warn"><span class="kpi__label">Pendaftaran — Menunggu</span><strong class="kpi__value">{{ statuses.menunggu }}</strong></div>
-  <div class="kpi"><span class="kpi__label">Diterima</span><strong class="kpi__value">{{ statuses.diterima }}</strong></div>
-  <div class="kpi"><span class="kpi__label">Ditolak</span><strong class="kpi__value">{{ statuses.ditolak }}</strong></div>
+<div class="page-head"><h1>{{ t('Dashboard admin') }}</h1></div>
+<section class="dashboard-summary" aria-label="{{ t('Ringkasan') }}">
+  <div class="kpi"><span class="kpi__label">{{ t('Kegiatan') }}</span><strong class="kpi__value">{{ totals.events }}</strong></div>
+  <div class="kpi"><span class="kpi__label">{{ t('Peserta') }}</span><strong class="kpi__value">{{ totals.users }}</strong></div>
+  <div class="kpi"><span class="kpi__label">{{ t('Narasumber') }}</span><strong class="kpi__value">{{ totals.speakers }}</strong></div>
+  <div class="kpi kpi--warn"><span class="kpi__label">{{ t('Pendaftaran') }} — {{ t('Menunggu') }}</span><strong class="kpi__value">{{ statuses.menunggu }}</strong></div>
+  <div class="kpi"><span class="kpi__label">{{ t('Diterima') }}</span><strong class="kpi__value">{{ statuses.diterima }}</strong></div>
+  <div class="kpi"><span class="kpi__label">{{ t('Ditolak') }}</span><strong class="kpi__value">{{ statuses.ditolak }}</strong></div>
 </section>
->>>>>>> nougat-code-desain-modern-akademik
 
 <h2>{{ t('Status kegiatan') }}</h2>
 <div class="table-scroll"><table><thead><tr><th>{{ t('Kegiatan') }}</th><th>{{ t('Tanggal') }}</th><th>{{ t('Status kegiatan') }}</th><th>{{ t('Total daftar') }}</th><th>{{ t('Diterima') }}</th><th>{{ t('Menunggu') }}</th><th>{{ t('Ditolak') }}</th><th>{{ t('Sertifikat terbit') }}</th><th>{{ t('Materi') }}</th><th>{{ t('Laporan') }}</th></tr></thead><tbody>
@@ -27,11 +21,7 @@
 
 <h2>{{ t('Peserta yang disetujui per kegiatan') }}</h2>
 {% for event in events if approved_by_event.get(event._id) %}
-<<<<<<< HEAD
-<details><summary>{{ event.judul }} ({{ approved_by_event[event._id]|length }} {{ t('peserta') }})</summary>
-=======
-<details class="accordion"><summary>{{ event.judul }} ({{ approved_by_event[event._id]|length }} peserta)</summary>
->>>>>>> nougat-code-desain-modern-akademik
+<details class="accordion"><summary>{{ event.judul }} ({{ approved_by_event[event._id]|length }} {{ t('peserta') }})</summary>
 <ul>{% for person in approved_by_event[event._id] %}<li>{{ person.nama }} — {{ person.email }}</li>{% endfor %}</ul>
 </details>
 {% else %}<p>{{ t('Belum ada pendaftaran yang disetujui.') }}</p>{% endfor %}

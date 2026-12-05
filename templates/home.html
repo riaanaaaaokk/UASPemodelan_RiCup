@@ -45,13 +45,8 @@
 
 {% elif current_user.is_admin %}
 <div class="page-head">
-<<<<<<< HEAD
-  <h1>{{ t('Beranda admin') }}</h1>
+  <div><p class="eyebrow">{{ t('app_name') }}</p><h1>{{ t('Beranda admin') }}</h1></div>
   <a class="btn" href="{{ url_for('master.event_add') }}">{{ t('+ Buat Kegiatan Baru') }}</a>
-=======
-  <div><p class="eyebrow">{{ t('app_name') }}</p><h1>Beranda admin</h1></div>
-  <a class="btn" href="{{ url_for('master.event_add') }}">+ Buat Kegiatan Baru</a>
->>>>>>> nougat-code-desain-modern-akademik
 </div>
 
 <section class="kpi-grid" aria-label="{{ t('Ringkasan') }}">
@@ -132,14 +127,10 @@
 </div>
 
 {% else %}
-<<<<<<< HEAD
-<h1>{{ t('Beranda saya') }}</h1>
-=======
 <div class="page-head">
-  <div><p class="eyebrow">{{ t('app_name') }}</p><h1>Beranda saya</h1></div>
+  <div><p class="eyebrow">{{ t('app_name') }}</p><h1>{{ t('Beranda saya') }}</h1></div>
   <a class="btn btn--outline" href="{{ url_for('master.events') }}">{{ t('nav_events') }}</a>
 </div>
->>>>>>> nougat-code-desain-modern-akademik
 
 {% if ada_aksi_tertunda %}
 <div class="alert-box" role="alert">
