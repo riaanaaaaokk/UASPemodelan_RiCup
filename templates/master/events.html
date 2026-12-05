@@ -1,22 +1,47 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Daftar kegiatan</h1>
-{% if current_user.is_authenticated and current_user.is_admin %}<p><a href="{{ url_for('master.event_add') }}">Tambah kegiatan</a></p>{% endif %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Seminar &amp; Conference Management</p>
+    <h1 id="events-title">{{ t('events_page_title') }}</h1>
+  </div>
+  {% if current_user.is_authenticated and current_user.is_admin %}
+  <a class="btn" href="{{ url_for('master.event_add') }}">{{ t('events_add') }}</a>
+  {% endif %}
+</div>
 <form method="get" class="filters">
-  <label>Judul <input name="judul" value="{{ filters.get('judul', '') }}"></label>
-  <label>Kategori <select name="kategori"><option value="">Semua</option>{% for cat in categories %}<option value="{{ cat._id }}" {{ 'selected' if filters.get('kategori') == cat._id|string }}>{{ cat.nama }}</option>{% endfor %}</select></label>
-  <label>Dari <input type="date" name="dari" value="{{ filters.get('dari', '') }}"></label>
-  <label>Sampai <input type="date" name="sampai" value="{{ filters.get('sampai', '') }}"></label>
-  <label>Narasumber <input name="narasumber" value="{{ filters.get('narasumber', '') }}"></label>
-  <button>Cari</button><a href="{{ url_for('master.events') }}">Reset</a>
+  <label>{{ t('events_filter_title') }} <input name="judul" value="{{ filters.get('judul', '') }}"></label>
+  <label>{{ t('events_filter_category') }} <select name="kategori"><option value="">{{ t('events_all_categories') }}</option>{% for cat in categories %}<option value="{{ cat._id }}" {{ 'selected' if filters.get('kategori') == cat._id|string }}>{{ cat.nama }}</option>{% endfor %}</select></label>
+  <label>{{ t('events_filter_from') }} <input type="date" name="dari" value="{{ filters.get('dari', '') }}"></label>
+  <label>{{ t('events_filter_to') }} <input type="date" name="sampai" value="{{ filters.get('sampai', '') }}"></label>
+  <label>{{ t('events_filter_speaker') }} <input name="narasumber" value="{{ filters.get('narasumber', '') }}"></label>
+  <button>{{ t('events_search') }}</button><a href="{{ url_for('master.events') }}">{{ t('events_reset') }}</a>
 </form>
-<p>{{ total }} kegiatan ditemukan.</p>
-{% if items %}<div class="table-scroll"><table><thead><tr><th>Judul</th><th>Jenis</th><th>Kategori</th><th>Tanggal</th><th>Lokasi</th></tr></thead><tbody>
-{% for item in items %}<tr><td><a href="{{ url_for('master.event_detail', event_id=item._id) }}">{{ item.judul }}</a></td><td>{{ item.jenis }}</td><td>{{ item.kategori_nama }}</td><td>{{ item.tanggal }} {{ item.waktu_mulai }}</td><td>{{ item.lokasi }}</td></tr>{% endfor %}
-</tbody></table></div>{% else %}<div class="empty" role="status">Tidak ada kegiatan yang sesuai. Coba ubah filter atau <a href="{{ url_for('master.events') }}">reset pencarian</a>.</div>{% endif %}
-{% if pages > 1 %}<nav class="pagination" aria-label="Halaman kegiatan">
-{% if page > 1 %}<a href="{{ url_for('master.events', page=page-1, **filters) }}">← Sebelumnya</a>{% endif %}
-<span>Halaman {{ page }} dari {{ pages }}</span>
-{% if page < pages %}<a href="{{ url_for('master.events', page=page+1, **filters) }}">Berikutnya →</a>{% endif %}
+<div class="section-head">
+  <p class="results-count" role="status">{{ t('events_result_count', count=total) }}</p>
+  {% if pages > 1 %}<span class="hint">{{ t('events_page_count', page=page, pages=pages) }}</span>{% endif %}
+</div>
+{% if items %}
+<div class="event-grid event-grid--listing" aria-labelledby="events-title">
+  {% for item in items %}
+  <a class="event-card" href="{{ url_for('master.event_detail', event_id=item._id) }}">
+    <span class="event-card__meta">{{ item.jenis|capitalize }}{% if item.kategori_nama and item.kategori_nama != '-' %} · {{ item.kategori_nama }}{% endif %}</span>
+    <strong>{{ item.judul }}</strong>
+    {% if item.tema %}<span class="event-card__theme">{{ item.tema }}</span>{% endif %}
+    <span class="event-card__details">{{ item.tanggal }}{% if item.waktu_mulai %} · {{ item.waktu_mulai }}{% endif %}{% if item.lokasi %} · {{ item.lokasi }}{% endif %}</span>
+    <span class="event-card__footer">
+      <span class="event-card__price">{% if item.biaya and item.biaya > 0 %}{{ t('events_paid') }}{% else %}{{ t('events_free') }}{% endif %}</span>
+      <span class="event-card__link">{{ t('events_details') }} <span aria-hidden="true">→</span></span>
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty" role="status">{{ t('events_no_results') }} <a href="{{ url_for('master.events') }}">{{ t('events_reset_search') }}</a>.</div>
+{% endif %}
+{% if pages > 1 %}<nav class="pagination" aria-label="{{ t('events_pagination') }}">
+{% if page > 1 %}<a href="{{ url_for('master.events', page=page-1, **filters) }}">← {{ t('events_previous') }}</a>{% endif %}
+<span>{{ t('events_page_count', page=page, pages=pages) }}</span>
+{% if page < pages %}<a href="{{ url_for('master.events', page=page+1, **filters) }}">{{ t('events_next') }} →</a>{% endif %}
 </nav>{% endif %}
 {% endblock %}
