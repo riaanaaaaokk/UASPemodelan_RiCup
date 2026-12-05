@@ -45,7 +45,7 @@
 
 {% elif current_user.is_admin %}
 <div class="page-head">
-  <h1>Beranda admin</h1>
+  <div><p class="eyebrow">{{ t('app_name') }}</p><h1>Beranda admin</h1></div>
   <a class="btn" href="{{ url_for('master.event_add') }}">+ Buat Kegiatan Baru</a>
 </div>
 
@@ -127,7 +127,10 @@
 </div>
 
 {% else %}
-<h1>Beranda saya</h1>
+<div class="page-head">
+  <div><p class="eyebrow">{{ t('app_name') }}</p><h1>Beranda saya</h1></div>
+  <a class="btn btn--outline" href="{{ url_for('master.events') }}">{{ t('nav_events') }}</a>
+</div>
 
 {% if ada_aksi_tertunda %}
 <div class="alert-box" role="alert">

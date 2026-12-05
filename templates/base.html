@@ -8,43 +8,153 @@
 </head>
 <body>
   <a class="skip-link" href="#main">{{ t('skip_to_content') }}</a>
-  <header class="topbar">
-    <a class="brand" href="{{ url_for('home.index') }}">{{ t('app_name') }}</a>
-    <nav>
-      <a href="{{ url_for('home.index') }}" {{ 'aria-current="page"' if request.endpoint == 'home.index' }}>{{ t('nav_home') }}</a>
-      <a href="{{ url_for('master.events') }}" {{ 'aria-current="page"' if request.endpoint and request.endpoint.startswith('master.event') }}>{{ t('nav_events') }}</a>
-      {% if current_user.is_authenticated %}
-        {% if current_user.is_admin %}
-        <details class="nav-dropdown">
-          <summary>Master Data</summary>
-          <div class="nav-dropdown__menu">
-            <a href="{{ url_for('master.categories') }}">{{ t('nav_categories') }}</a>
-            <a href="{{ url_for('master.speaker_list') }}">{{ t('nav_speakers') }}</a>
-          </div>
-        </details>
-        <a href="{{ url_for('participants.participants') }}">{{ t('nav_participants') }}</a><a href="{{ url_for('participants.registrations') }}">{{ t('nav_registrations') }}</a><a href="{{ url_for('payments.payment_list') }}">{{ t('nav_payments') }}</a>
-        {% else %}<a href="{{ url_for('participants.mine') }}">{{ t('nav_my_registrations') }}</a><a href="{{ url_for('participants.history') }}">{{ t('nav_history') }}</a>{% endif %}
-        <a class="nav-notif" href="{{ url_for('notifications.index') }}">{{ t('nav_notifications') }}{% if unread_notifications %} <span class="nav-badge" aria-label="{{ t('nav_unread', count=unread_notifications) }}">{{ unread_notifications }}</span>{% endif %}</a>
-        <a class="nav-logout" href="{{ url_for('auth.logout') }}">{{ t('nav_logout') }}</a>
-      {% else %}
-        <a href="{{ url_for('auth.login') }}">{{ t('nav_login') }}</a>
-        <a href="{{ url_for('auth.register') }}">{{ t('nav_register') }}</a>
-      {% endif %}
-      <span class="lang">
-        <a href="{{ url_for('auth.set_lang', code='id') }}" class="{{ 'active' if lang == 'id' }}">ID</a> |
-        <a href="{{ url_for('auth.set_lang', code='en') }}" class="{{ 'active' if lang == 'en' }}">EN</a>
-      </span>
-    </nav>
-  </header>
+  {% set endpoint = request.endpoint or '' %}
+  {% set is_events_page = endpoint.startswith('master.event') or endpoint in ['master.schedule', 'master.rundown_import', 'materials.index'] %}
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="{{ t('nav_section') }}">
+      <a class="brand" href="{{ url_for('home.index') }}">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span class="brand-name">{{ t('app_name') }}</span>
+      </a>
 
-  <main class="container" id="main">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}
-        <div class="flash {{ category }}">{{ message }}</div>
-      {% endfor %}
-    {% endwith %}
-    {% block content %}{% endblock %}
-  </main>
+      <nav class="sidebar-nav" aria-label="{{ t('nav_section') }}">
+        {% if current_user.is_authenticated and current_user.is_admin %}
+        <a class="sidebar-link" href="{{ url_for('home.index') }}" aria-current="{{ 'page' if request.endpoint == 'home.index' else 'false' }}">
+          {{ t('nav_dashboard') }}
+        </a>
+        {% else %}
+        <a class="sidebar-link" href="{{ url_for('home.index') }}" aria-current="{{ 'page' if request.endpoint == 'home.index' else 'false' }}">
+          {{ t('nav_home') }}
+        </a>
+        {% endif %}
+        <a class="sidebar-link" href="{{ url_for('master.events') }}" aria-current="{{ 'page' if is_events_page else 'false' }}">
+          {{ t('nav_events') }}
+        </a>
+
+        {% if current_user.is_authenticated %}
+          {% if current_user.is_admin %}
+          <p class="sidebar-caption">{{ t('nav_management') }}</p>
+          <details class="sidebar-group" {{ 'open' if request.endpoint and (request.endpoint.startswith('master.categories') or request.endpoint.startswith('master.speaker')) }}>
+            <summary>{{ t('nav_master_data') }}</summary>
+            <div class="sidebar-subnav">
+              <a href="{{ url_for('master.categories') }}" aria-current="{{ 'page' if request.endpoint == 'master.categories' else 'false' }}">{{ t('nav_categories') }}</a>
+              <a href="{{ url_for('master.speaker_list') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('master.speaker') else 'false' }}">{{ t('nav_speakers') }}</a>
+            </div>
+          </details>
+          <a class="sidebar-link" href="{{ url_for('participants.participants') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('participants.participant') else 'false' }}">
+            {{ t('nav_participants') }}
+          </a>
+          <a class="sidebar-link" href="{{ url_for('participants.registrations') }}" aria-current="{{ 'page' if request.endpoint == 'participants.registrations' else 'false' }}">
+            {{ t('nav_registrations') }}
+          </a>
+          <a class="sidebar-link" href="{{ url_for('payments.payment_list') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('payments.') else 'false' }}">
+            {{ t('nav_payments') }}
+          </a>
+          {% else %}
+          <p class="sidebar-caption">{{ t('nav_account') }}</p>
+          <a class="sidebar-link" href="{{ url_for('participants.mine') }}" aria-current="{{ 'page' if request.endpoint == 'participants.mine' else 'false' }}">
+            {{ t('nav_my_registrations') }}
+          </a>
+          <a class="sidebar-link" href="{{ url_for('participants.history') }}" aria-current="{{ 'page' if request.endpoint == 'participants.history' else 'false' }}">
+            {{ t('nav_history') }}
+          </a>
+          <a class="sidebar-link" href="{{ url_for('home.certificates') }}" aria-current="{{ 'page' if request.endpoint == 'home.certificates' else 'false' }}">
+            {{ t('nav_certificates') }}
+          </a>
+          {% endif %}
+          <a class="sidebar-link" href="{{ url_for('notifications.index') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('notifications.') else 'false' }}">
+            {{ t('nav_notifications') }}
+            {% if unread_notifications %}<span class="nav-badge" aria-label="{{ t('nav_unread', count=unread_notifications) }}">{{ unread_notifications }}</span>{% endif %}
+          </a>
+        {% endif %}
+      </nav>
+
+      {% if current_user.is_authenticated %}
+      <div class="sidebar-footer">
+        <a class="sidebar-logout" href="{{ url_for('auth.logout') }}">{{ t('nav_logout') }}</a>
+      </div>
+      {% endif %}
+    </aside>
+
+    <button class="sidebar-overlay" id="sidebar-overlay" type="button" aria-label="{{ t('nav_close_menu') }}" hidden></button>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="header-title">
+          <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-controls="app-sidebar" aria-expanded="false" aria-label="{{ t('nav_menu') }}">
+            <span aria-hidden="true"></span>
+          </button>
+          <div class="header-title__copy">
+            <span class="header-kicker">{{ t('app_name') }}</span>
+            {% if endpoint == 'home.index' %}
+              <strong>{{ t('nav_dashboard') if current_user.is_authenticated and current_user.is_admin else t('nav_home') }}</strong>
+            {% elif is_events_page %}
+              <strong>{{ t('nav_events') }}</strong>
+            {% elif endpoint == 'master.categories' %}
+              <strong>{{ t('nav_categories') }}</strong>
+            {% elif endpoint.startswith('master.speaker') %}
+              <strong>{{ t('nav_speakers') }}</strong>
+            {% elif endpoint.startswith('participants.participant') %}
+              <strong>{{ t('nav_participants') }}</strong>
+            {% elif endpoint == 'participants.registrations' %}
+              <strong>{{ t('nav_registrations') }}</strong>
+            {% elif endpoint == 'participants.mine' %}
+              <strong>{{ t('nav_my_registrations') }}</strong>
+            {% elif endpoint == 'participants.history' %}
+              <strong>{{ t('nav_history') }}</strong>
+            {% elif endpoint == 'home.certificates' %}
+              <strong>{{ t('nav_certificates') }}</strong>
+            {% elif endpoint.startswith('payments.') %}
+              <strong>{{ t('nav_payments') }}</strong>
+            {% elif endpoint.startswith('notifications.') %}
+              <strong>{{ t('nav_notifications') }}</strong>
+            {% elif endpoint == 'auth.login' %}
+              <strong>{{ t('nav_login') }}</strong>
+            {% elif endpoint == 'auth.register' %}
+              <strong>{{ t('nav_register') }}</strong>
+            {% else %}
+              <strong>{{ t('app_name') }}</strong>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <nav class="lang" aria-label="{{ t('lang_label') }}">
+            <a href="{{ url_for('auth.set_lang', code='id') }}" class="{{ 'active' if lang == 'id' }}" aria-current="{{ 'page' if lang == 'id' else 'false' }}">ID</a>
+            <a href="{{ url_for('auth.set_lang', code='en') }}" class="{{ 'active' if lang == 'en' }}" aria-current="{{ 'page' if lang == 'en' else 'false' }}">EN</a>
+          </nav>
+
+          {% if current_user.is_authenticated %}
+          <a class="header-notifications" href="{{ url_for('notifications.index') }}" aria-label="{{ t('nav_notifications') }}{% if unread_notifications %}: {{ t('nav_unread', count=unread_notifications) }}{% endif %}">
+            <span>{{ t('nav_notifications') }}</span>
+            {% if unread_notifications %}<span class="nav-badge" aria-hidden="true">{{ unread_notifications }}</span>{% endif %}
+          </a>
+          <div class="profile-chip">
+            <span class="profile-avatar" aria-hidden="true">{{ current_user.nama[:1]|upper }}</span>
+            <span class="profile-copy">
+              <strong>{{ current_user.nama }}</strong>
+              <small>{{ t('role_admin') if current_user.is_admin else t('role_participant') }}</small>
+            </span>
+          </div>
+          {% else %}
+          <div class="guest-actions">
+            <a href="{{ url_for('auth.login') }}">{{ t('nav_login') }}</a>
+            <a class="btn" href="{{ url_for('auth.register') }}">{{ t('nav_register') }}</a>
+          </div>
+          {% endif %}
+        </div>
+      </header>
+
+      <main class="container" id="main">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+            <div class="flash {{ category }}">{{ message }}</div>
+          {% endfor %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
   <script>
     document.querySelectorAll('form').forEach(function (f) {
       f.addEventListener('submit', function (e) {
@@ -53,6 +163,59 @@
         if (b && !f.dataset.sent) { f.dataset.sent = '1'; b.disabled = true; b.dataset.label = b.textContent; b.textContent = 'Memproses...'; }
       });
     });
+
+    (function () {
+      var sidebar = document.getElementById('app-sidebar');
+      var toggle = document.getElementById('sidebar-toggle');
+      var overlay = document.getElementById('sidebar-overlay');
+      if (!sidebar || !toggle || !overlay) return;
+
+      function setSidebarOpen(open) {
+        sidebar.classList.toggle('is-open', open);
+        overlay.hidden = !open;
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        document.body.classList.toggle('nav-open', open);
+        if (window.matchMedia('(max-width: 760px)').matches) {
+          if (open) {
+            var firstLink = sidebar.querySelector('.sidebar-nav a[href]');
+            if (firstLink) firstLink.focus();
+          } else {
+            toggle.focus();
+          }
+        }
+      }
+
+      toggle.addEventListener('click', function () {
+        setSidebarOpen(!sidebar.classList.contains('is-open'));
+      });
+      overlay.addEventListener('click', function () { setSidebarOpen(false); });
+      window.addEventListener('resize', function () {
+        if (!window.matchMedia('(max-width: 760px)').matches) setSidebarOpen(false);
+      });
+      sidebar.querySelectorAll('a').forEach(function (link) {
+        link.addEventListener('click', function () {
+          if (window.matchMedia('(max-width: 760px)').matches) setSidebarOpen(false);
+        });
+      });
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && sidebar.classList.contains('is-open')) setSidebarOpen(false);
+        if (event.key !== 'Tab' || !sidebar.classList.contains('is-open') ||
+            !window.matchMedia('(max-width: 760px)').matches) return;
+        var focusable = Array.prototype.filter.call(sidebar.querySelectorAll('a[href], summary'), function (item) {
+          return item.getClientRects().length > 0;
+        });
+        if (!focusable.length) return;
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
+    })();
   </script>
 </body>
 </html>
