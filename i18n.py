@@ -42,7 +42,6 @@ TEXTS = {
         "nav_history": "Riwayat saya", "nav_notifications": "Notifikasi",
         "nav_certificates": "Sertifikat saya",
         "nav_unread": "{count} belum dibaca",
-<<<<<<< HEAD
         "events_found": "{count} kegiatan ditemukan.",
         "pending_for_event": "Ada {count} pendaftar menunggu verifikasi pada kegiatan {event}",
         "pending_payments": "{count} bukti pembayaran menunggu verifikasi",
@@ -106,7 +105,6 @@ TEXTS = {
         "http_405": "Metode permintaan tidak diizinkan.",
         "http_413": "Ukuran file melebihi batas yang diizinkan.",
         "http_500": "Terjadi kesalahan. Silakan coba lagi.",
-=======
         "events_page_title": "Daftar kegiatan",
         "events_add": "Tambah kegiatan",
         "events_filter_title": "Judul",
@@ -127,7 +125,6 @@ TEXTS = {
         "events_pagination": "Halaman kegiatan",
         "events_previous": "Sebelumnya",
         "events_next": "Berikutnya",
->>>>>>> nougat-code-desain-modern-akademik
     },
     "en": {
         "app_name": "Seminar & Conference Management",
@@ -172,7 +169,6 @@ TEXTS = {
         "nav_history": "My history", "nav_notifications": "Notifications",
         "nav_certificates": "My certificates",
         "nav_unread": "{count} unread",
-<<<<<<< HEAD
         "events_found": "{count} events found.",
         "pending_for_event": "{count} registrations are waiting for verification for event {event}",
         "pending_payments": "{count} payment receipts are waiting for verification",
@@ -236,7 +232,6 @@ TEXTS = {
         "http_405": "Request method is not allowed.",
         "http_413": "The uploaded file exceeds the allowed size.",
         "http_500": "Something went wrong. Please try again.",
-=======
         "events_page_title": "Events",
         "events_add": "Add event",
         "events_filter_title": "Title",
@@ -257,7 +252,6 @@ TEXTS = {
         "events_pagination": "Events pages",
         "events_previous": "Previous",
         "events_next": "Next",
->>>>>>> nougat-code-desain-modern-akademik
     },
 }
 

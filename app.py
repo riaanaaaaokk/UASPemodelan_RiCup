@@ -7,7 +7,7 @@ from db import col
 
 from i18n import display_label, get_lang, translate
 from models.user import get_user_by_id
-from routes import auth, home, master, participants, payments, documents, notifications, reviews, reports, materials
+from routes import auth, home, master, participants, payments, documents, notifications, reviews, reports, materials, attendance
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -74,6 +74,7 @@ def create_app():
     app.register_blueprint(reviews.bp)
     app.register_blueprint(reports.bp)
     app.register_blueprint(materials.bp)
+    app.register_blueprint(attendance.bp)
     return app
 
 

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ 'Attendance' if lang == 'en' else 'Kehadiran' }}</h1>
+<p>{{ 'Check in participants whose registrations have been accepted.' if lang == 'en' else 'Catat kehadiran peserta yang pendaftarannya telah diterima.' }}</p>
+<div class="table-scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ 'Participant' if lang == 'en' else 'Peserta' }}</th>
+        <th>{{ 'Event' if lang == 'en' else 'Kegiatan' }}</th>
+        <th>{{ 'Attendance status' if lang == 'en' else 'Status kehadiran' }}</th>
+        <th>{{ 'Action' if lang == 'en' else 'Tindakan' }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      {% set person = users.get(item.user_id) %}
+      {% set event = events.get(item.event_id) %}
+      {% set check_in = attendance_by_registration.get(item._id) %}
+      <tr>
+        <td>{{ person.nama if person else '-' }}<br>{{ person.email if person else '' }}</td>
+        <td>{{ event.judul if event else '-' }}</td>
+        <td>
+          {% if check_in %}
+            {{ 'Checked in' if lang == 'en' else 'Sudah hadir' }}
+            <br><small>{{ check_in.checked_in_at.strftime('%Y-%m-%d %H:%M UTC') }}</small>
+          {% else %}
+            {{ 'Not checked in' if lang == 'en' else 'Belum check-in' }}
+          {% endif %}
+        </td>
+        <td>
+          {% if not check_in %}
+          <form method="post" action="{{ url_for('attendance.check_in', registration_id=item._id) }}">
+            <input type="hidden" name="page" value="{{ page }}">
+            <button type="submit">{{ 'Check in' if lang == 'en' else 'Catat kehadiran' }}</button>
+          </form>
+          {% else %}
+            —
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4">{{ 'No accepted registrations.' if lang == 'en' else 'Belum ada pendaftaran yang diterima.' }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if pages > 1 %}
+<nav class="pagination" aria-label="{{ 'Attendance pages' if lang == 'en' else 'Halaman kehadiran' }}">
+  {% if page > 1 %}<a href="{{ url_for('attendance.index', page=page-1) }}">{{ '← Previous' if lang == 'en' else '← Sebelumnya' }}</a>{% endif %}
+  <span>{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a href="{{ url_for('attendance.index', page=page+1) }}">{{ 'Next →' if lang == 'en' else 'Berikutnya →' }}</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
