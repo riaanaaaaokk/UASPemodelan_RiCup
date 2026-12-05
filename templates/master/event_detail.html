@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
+<<<<<<< HEAD
 <p><a href="{{ url_for('master.events') }}">← {{ t('nav_events') }}</a></p>
 <h1>{{ event.judul }}</h1>
 <p><strong>{{ display_label(event.jenis) }} · {{ category.nama if category else '-' }}</strong></p>
@@ -22,4 +23,95 @@
 {% if average is not none %}<p>{{ t('Rata-rata:') }} {{ '%.1f'|format(average) }}/5 ({{ reviews|length }} {{ t('ulasan') }})</p>{% else %}<p>{{ t('Belum ada ulasan.') }}</p>{% endif %}
 {% if can_review %}<form method="post" action="{{ url_for('reviews.submit', event_id=event._id) }}" class="form"><label>{{ t('Rating') }}<select name="rating" required>{% for value in range(1, 6) %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></label><label>{{ t('Komentar') }}<textarea name="komentar" maxlength="1000"></textarea></label><button>{{ t('Simpan ulasan') }}</button></form>{% endif %}
 {% for review in reviews %}<article class="record"><strong>{{ reviewers[review.user_id].nama if review.user_id in reviewers else t('Peserta') }} — {{ review.rating }}/5</strong><p>{{ review.komentar }}</p></article>{% endfor %}
+=======
+<nav class="back-link" aria-label="Navigasi kegiatan">
+  <a href="{{ url_for('master.events') }}">← Daftar kegiatan</a>
+</nav>
+
+<section class="event-detail__hero">
+  <p class="eyebrow">{{ event.jenis|capitalize }} · {{ category.nama if category else '-' }}</p>
+  <h1>{{ event.judul }}</h1>
+  {% if event.tema %}<p class="event-detail__theme"><strong>Tema:</strong> {{ event.tema }}</p>{% endif %}
+  {% if event.deskripsi %}<p class="lead">{{ event.deskripsi }}</p>{% endif %}
+
+  <dl class="event-meta">
+    <div><dt>Tanggal</dt><dd>{{ event.tanggal }}</dd></div>
+    <div><dt>Waktu</dt><dd>{{ event.waktu_mulai }}–{{ event.waktu_selesai }}</dd></div>
+    <div><dt>Lokasi</dt><dd>{{ event.lokasi }}</dd></div>
+    <div><dt>Biaya</dt><dd>Rp {{ event.biaya }}</dd></div>
+  </dl>
+
+  {% if current_user.is_authenticated and current_user.is_admin %}
+  <div class="event-admin-actions" aria-label="Tindakan kegiatan">
+    <a class="btn btn--outline" href="{{ url_for('master.event_edit', event_id=event._id) }}">Ubah kegiatan</a>
+    <a class="btn btn--outline" href="{{ url_for('master.schedule', event_id=event._id) }}">Kelola rundown, narasumber dan panitia</a>
+    <a class="btn btn--outline" href="{{ url_for('reports.report', event_id=event._id) }}">Laporan peserta</a>
+    <a class="btn btn--outline" href="{{ url_for('materials.index', event_id=event._id) }}">Materi narasumber</a>
+    <form class="event-delete" method="post" action="{{ url_for('master.event_delete', event_id=event._id) }}" onsubmit="return confirm('Hapus kegiatan ini?')">
+      <button class="btn--danger">Hapus kegiatan</button>
+    </form>
+  </div>
+  {% elif current_user.is_authenticated %}
+  <form class="event-registration" method="post" action="{{ url_for('participants.register_event', event_id=event._id) }}">
+    <button>Daftar kegiatan</button>
+  </form>
+  {% else %}
+  <p class="event-registration"><a class="btn" href="{{ url_for('auth.login') }}">Masuk untuk mendaftar kegiatan</a></p>
+  {% endif %}
+</section>
+
+<div class="event-detail__columns">
+  <div class="event-detail__main">
+    <section class="event-panel" aria-labelledby="speakers-title">
+      <h2 id="speakers-title">Narasumber dan moderator</h2>
+      {% if links %}
+      <ul class="speaker-list">
+        {% for link in links %}
+          {% set person = speakers.get(link.speaker_id) %}
+          {% if person %}
+          <li class="speaker-item">
+            {% if person.foto %}<img class="avatar" alt="Foto {{ person.nama }}" src="{{ url_for('static', filename='uploads/speakers/' + person.foto) }}">{% endif %}
+            <div>
+              <strong>{{ person.nama }}</strong>
+              <p>{{ link.peran }} · {{ person.institusi }}</p>
+              <p class="hint">{{ person.jabatan }} · {{ person.profil }}</p>
+            </div>
+          </li>
+          {% endif %}
+        {% endfor %}
+      </ul>
+      {% else %}<p class="empty" role="status">Belum ada narasumber.</p>{% endif %}
+    </section>
+
+    <section class="event-panel" aria-labelledby="schedule-title">
+      <h2 id="schedule-title">Rundown</h2>
+      <div class="table-scroll">
+        <table><thead><tr><th>Block</th><th>Waktu</th><th>Durasi (menit)</th><th>Agenda</th></tr></thead><tbody>
+        {% for r in rundown %}<tr><td>{% if loop.previtem is not defined or loop.previtem.blok != r.blok %}{{ r.blok }}{% endif %}</td><td>{{ r.mulai }}–{{ r.selesai }}</td><td>{{ r.durasi }}</td><td>{{ r.judul }}</td></tr>{% else %}<tr><td colspan="4">Belum ada sesi.</td></tr>{% endfor %}
+        </tbody></table>
+      </div>
+    </section>
+  </div>
+
+  <aside class="event-detail__side">
+    <section class="event-panel" aria-labelledby="committee-title">
+      <h2 id="committee-title">Panitia</h2>
+      <ul class="committee-list">{% for person in committee %}<li><strong>{{ person.nama }}</strong><span>{{ person.jabatan }}</span></li>{% else %}<li>Belum ada panitia.</li>{% endfor %}</ul>
+    </section>
+
+    <section class="event-panel" aria-labelledby="reviews-title">
+      <h2 id="reviews-title">Rating dan komentar</h2>
+      {% if average is not none %}<p class="event-rating"><strong>{{ '%.1f'|format(average) }}/5</strong><span>Rata-rata · {{ reviews|length }} ulasan</span></p>{% else %}<p class="hint">Belum ada ulasan.</p>{% endif %}
+      {% if can_review %}
+      <form method="post" action="{{ url_for('reviews.submit', event_id=event._id) }}" class="form">
+        <label>Rating<select name="rating" required>{% for value in range(1, 6) %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></label>
+        <label>Komentar<textarea name="komentar" maxlength="1000"></textarea></label>
+        <button>Simpan ulasan</button>
+      </form>
+      {% endif %}
+      {% for review in reviews %}<article class="record review-card"><strong>{{ reviewers[review.user_id].nama if review.user_id in reviewers else 'Peserta' }} — {{ review.rating }}/5</strong><p>{{ review.komentar }}</p></article>{% endfor %}
+    </section>
+  </aside>
+</div>
+>>>>>>> nougat-code-desain-modern-akademik
 {% endblock %}

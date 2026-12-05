@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
+<<<<<<< HEAD
 <h1>{{ t('nav_events') }}</h1>
 {% if current_user.is_authenticated and current_user.is_admin %}<p><a href="{{ url_for('master.event_add') }}">{{ t('Tambah kegiatan') }}</a></p>{% endif %}
 <form method="get" class="filters">
@@ -18,5 +19,50 @@
 {% if page > 1 %}<a href="{{ url_for('master.events', page=page-1, **filters) }}">{{ t('← Sebelumnya') }}</a>{% endif %}
 <span>{{ t('pagination', page=page, pages=pages) }}</span>
 {% if page < pages %}<a href="{{ url_for('master.events', page=page+1, **filters) }}">{{ t('Berikutnya →') }}</a>{% endif %}
+=======
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Seminar &amp; Conference Management</p>
+    <h1 id="events-title">{{ t('events_page_title') }}</h1>
+  </div>
+  {% if current_user.is_authenticated and current_user.is_admin %}
+  <a class="btn" href="{{ url_for('master.event_add') }}">{{ t('events_add') }}</a>
+  {% endif %}
+</div>
+<form method="get" class="filters">
+  <label>{{ t('events_filter_title') }} <input name="judul" value="{{ filters.get('judul', '') }}"></label>
+  <label>{{ t('events_filter_category') }} <select name="kategori"><option value="">{{ t('events_all_categories') }}</option>{% for cat in categories %}<option value="{{ cat._id }}" {{ 'selected' if filters.get('kategori') == cat._id|string }}>{{ cat.nama }}</option>{% endfor %}</select></label>
+  <label>{{ t('events_filter_from') }} <input type="date" name="dari" value="{{ filters.get('dari', '') }}"></label>
+  <label>{{ t('events_filter_to') }} <input type="date" name="sampai" value="{{ filters.get('sampai', '') }}"></label>
+  <label>{{ t('events_filter_speaker') }} <input name="narasumber" value="{{ filters.get('narasumber', '') }}"></label>
+  <button>{{ t('events_search') }}</button><a href="{{ url_for('master.events') }}">{{ t('events_reset') }}</a>
+</form>
+<div class="section-head">
+  <p class="results-count" role="status">{{ t('events_result_count', count=total) }}</p>
+  {% if pages > 1 %}<span class="hint">{{ t('events_page_count', page=page, pages=pages) }}</span>{% endif %}
+</div>
+{% if items %}
+<div class="event-grid event-grid--listing" aria-labelledby="events-title">
+  {% for item in items %}
+  <a class="event-card" href="{{ url_for('master.event_detail', event_id=item._id) }}">
+    <span class="event-card__meta">{{ item.jenis|capitalize }}{% if item.kategori_nama and item.kategori_nama != '-' %} · {{ item.kategori_nama }}{% endif %}</span>
+    <strong>{{ item.judul }}</strong>
+    {% if item.tema %}<span class="event-card__theme">{{ item.tema }}</span>{% endif %}
+    <span class="event-card__details">{{ item.tanggal }}{% if item.waktu_mulai %} · {{ item.waktu_mulai }}{% endif %}{% if item.lokasi %} · {{ item.lokasi }}{% endif %}</span>
+    <span class="event-card__footer">
+      <span class="event-card__price">{% if item.biaya and item.biaya > 0 %}{{ t('events_paid') }}{% else %}{{ t('events_free') }}{% endif %}</span>
+      <span class="event-card__link">{{ t('events_details') }} <span aria-hidden="true">→</span></span>
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty" role="status">{{ t('events_no_results') }} <a href="{{ url_for('master.events') }}">{{ t('events_reset_search') }}</a>.</div>
+{% endif %}
+{% if pages > 1 %}<nav class="pagination" aria-label="{{ t('events_pagination') }}">
+{% if page > 1 %}<a href="{{ url_for('master.events', page=page-1, **filters) }}">← {{ t('events_previous') }}</a>{% endif %}
+<span>{{ t('events_page_count', page=page, pages=pages) }}</span>
+{% if page < pages %}<a href="{{ url_for('master.events', page=page+1, **filters) }}">{{ t('events_next') }} →</a>{% endif %}
+>>>>>>> nougat-code-desain-modern-akademik
 </nav>{% endif %}
 {% endblock %}
