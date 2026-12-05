@@ -47,6 +47,9 @@
           <a class="sidebar-link" href="{{ url_for('participants.registrations') }}" aria-current="{{ 'page' if request.endpoint == 'participants.registrations' else 'false' }}">
             {{ t('nav_registrations') }}
           </a>
+          <a class="sidebar-link" href="{{ url_for('attendance.index') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('attendance.') else 'false' }}">
+            {{ 'Attendance' if lang == 'en' else 'Kehadiran' }}
+          </a>
           <a class="sidebar-link" href="{{ url_for('payments.payment_list') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('payments.') else 'false' }}">
             {{ t('nav_payments') }}
           </a>
@@ -98,6 +101,8 @@
               <strong>{{ t('nav_participants') }}</strong>
             {% elif endpoint == 'participants.registrations' %}
               <strong>{{ t('nav_registrations') }}</strong>
+            {% elif endpoint.startswith('attendance.') %}
+              <strong>{{ 'Attendance' if lang == 'en' else 'Kehadiran' }}</strong>
             {% elif endpoint == 'participants.mine' %}
               <strong>{{ t('nav_my_registrations') }}</strong>
             {% elif endpoint == 'participants.history' %}

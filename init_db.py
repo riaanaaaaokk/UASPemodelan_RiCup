@@ -41,6 +41,11 @@ COLLECTIONS = {
         ([("user_id", ASCENDING), ("event_id", ASCENDING)], {"unique": True}),
         ([("event_id", ASCENDING)], {}),
     ],
+    # attendance: registration_id (unik), event_id, user_id, checked_in_at (UTC), checked_in_by
+    "attendance": [
+        ([("registration_id", ASCENDING)], {"unique": True}),
+        ([("event_id", ASCENDING)], {}),
+    ],
     # papers: registration_id, judul, file_path, tanggal_upload
     "papers": [([("registration_id", ASCENDING)], {})],
     # certificates: registration_id, nomor, kode_verifikasi, file_path, tanggal_terbit
