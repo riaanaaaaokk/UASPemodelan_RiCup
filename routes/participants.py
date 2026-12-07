@@ -1,4 +1,5 @@
 """Pengelolaan peserta dan pendaftaran kegiatan."""
+import re
 from datetime import date, datetime
 
 from bson import ObjectId
@@ -47,9 +48,28 @@ def participant_form():
 def participants():
     page = page_number()
     criteria = {"role": "peserta"}
+    query = request.args.get("q", "").strip()[:100]
+    sort_by = request.args.get("sort_by", "nama")
+    sort_order = request.args.get("sort_order", "asc")
+    sort_fields = {
+        "nama": "nama",
+        "nim_nip": "nim_nip",
+        "email": "email",
+        "no_telp": "no_telp",
+        "institusi": "institusi",
+    }
+    if sort_by not in sort_fields or sort_order not in ("asc", "desc"):
+        abort(400)
+    if query:
+        search = {"$regex": re.escape(query), "$options": "i"}
+        criteria["$or"] = [{field: search} for field in sort_fields.values()]
     total = col("users").count_documents(criteria)
-    items = col("users").find(criteria, {"password_hash": 0}).sort([("nama", 1), ("_id", 1)]).skip((page - 1) * 10).limit(10)
-    return render_template("participants/list.html", items=items, page=page, pages=(total + 9) // 10)
+    direction = 1 if sort_order == "asc" else -1
+    items = col("users").find(criteria, {"password_hash": 0}).sort(
+        [(sort_fields[sort_by], direction), ("_id", 1)]
+    ).skip((page - 1) * 10).limit(10)
+    return render_template("participants/list.html", items=items, page=page, pages=(total + 9) // 10,
+                           query=query, sort_by=sort_by, sort_order=sort_order)
 
 
 @bp.route("/admin/participants/new", methods=["GET", "POST"])
@@ -129,9 +149,15 @@ def mine():
         abort(403)
     registrations = list(col("registrations").find({"user_id": ObjectId(current_user.id)}).sort("tanggal_daftar", -1))
     events = {event["_id"]: event for event in col("events").find({"_id": {"$in": [r["event_id"] for r in registrations]}})}
+    certificates = {p["registration_id"]: p for p in col("certificates").find({"registration_id": {"$in": [r["_id"] for r in registrations]}})}
+    today = date.today().isoformat()
+    registrations = [
+        registration for registration in registrations
+        if registration["_id"] not in certificates
+        and events.get(registration["event_id"], {}).get("tanggal", "") > today
+    ]
     payments = {p["registration_id"]: p for p in col("payments").find({"registration_id": {"$in": [r["_id"] for r in registrations]}})}
     papers = {p["registration_id"]: p for p in col("papers").find({"registration_id": {"$in": [r["_id"] for r in registrations]}})}
-    certificates = {p["registration_id"]: p for p in col("certificates").find({"registration_id": {"$in": [r["_id"] for r in registrations]}})}
     event_ids = [r["event_id"] for r in registrations if r["status"] == "diterima"]
     materials = {}
     for item in col("materials").find({"event_id": {"$in": event_ids}}).sort("tanggal_upload", -1):
@@ -162,8 +188,16 @@ def registrations():
     items = list(col("registrations").find().sort([("tanggal_daftar", -1), ("_id", -1)]).skip((page - 1) * 10).limit(10))
     users = {u["_id"]: u for u in col("users").find({"_id": {"$in": [r["user_id"] for r in items]}}, {"nama": 1, "email": 1})}
     events = {e["_id"]: e for e in col("events").find({"_id": {"$in": [r["event_id"] for r in items]}}, {"judul": 1})}
+    registration_ids = [item["_id"] for item in items]
+    attendance = {item["registration_id"] for item in col("attendance").find(
+        {"registration_id": {"$in": registration_ids}}, {"registration_id": 1})}
+    certificates = {item["registration_id"]: item for item in col("certificates").find(
+        {"registration_id": {"$in": registration_ids}})}
+    pending_certificates = {item["registration_id"]: item for item in col("pending_certificates").find(
+        {"registration_id": {"$in": registration_ids}})}
     return render_template("participants/registrations.html", items=items, users=users, events=events,
-                           page=page, pages=(total + 9) // 10)
+                           attendance=attendance, certificates=certificates,
+                           pending_certificates=pending_certificates, page=page, pages=(total + 9) // 10)
 
 
 @bp.post("/admin/registrations/<registration_id>/status")
@@ -171,9 +205,9 @@ def registrations():
 def set_status(registration_id):
     item = required_record("registrations", registration_id)
     status = request.form.get("status")
-    if status not in ("menunggu", "diterima", "ditolak"):
+    if status not in ("diterima", "ditolak"):
         abort(400)
     if status != item["status"]:
         col("registrations").update_one({"_id": item["_id"]}, {"$set": {"status": status}})
         notify_registration_status(item, status)
-    return redirect(url_for("participants.registrations"))
+    return redirect(url_for("participants.registrations", page=request.form.get("page", "1")))

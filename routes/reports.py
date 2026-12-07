@@ -37,7 +37,9 @@ def admin_overview(today):
         issued = sum(r["_id"] in certified for r in approved)
         speakers_total = col("event_speakers").count_documents({"event_id": event["_id"], "peran": "narasumber"})
         materials_total = col("materials").count_documents({"event_id": event["_id"]})
-        if event["tanggal"] < today:
+        if approved and issued == len(approved):
+            state = "selesai"
+        elif event["tanggal"] < today:
             complete = (not approved or issued == len(approved)) and materials_total >= speakers_total
             state = "selesai" if complete else "belum lengkap"
         else:

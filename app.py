@@ -8,6 +8,7 @@ from db import col
 from i18n import display_label, get_lang, translate
 from models.user import get_user_by_id
 from routes import auth, home, master, participants, payments, documents, notifications, reviews, reports, materials, attendance
+from routes.notifications import localize_notification
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -29,7 +30,7 @@ def unauthorized():
 def create_app():
     app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"), static_folder=os.path.join(BASE_DIR, "static"))
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-ganti-saat-deploy")
-    app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB
+    app.config["MAX_CONTENT_LENGTH"] = 11 * 1024 * 1024  # 10 MB per uploaded file plus multipart overhead
 
     login_manager.init_app(app)
     login_manager.login_message_category = "error"
@@ -37,6 +38,14 @@ def create_app():
     @app.context_processor
     def inject_i18n():
         lang = get_lang(session)
+        recent_notifications = []
+        if current_user.is_authenticated and not getattr(g, "rendering_http_error", False):
+            user_notifications = col("notifications").find(
+                {"user_id": ObjectId(current_user.id)}
+            ).sort("tanggal", -1).limit(5)
+            recent_notifications = [
+                localize_notification(item, lang) for item in user_notifications
+            ]
         unread_notifications = 0 if getattr(g, "rendering_http_error", False) else (
             col("notifications").count_documents({"user_id": ObjectId(current_user.id), "dibaca": False})
             if current_user.is_authenticated else 0
@@ -46,6 +55,7 @@ def create_app():
             "t": lambda key, **kw: translate(key, lang, **kw),
             "display_label": lambda value: display_label(value, lang),
             "unread_notifications": unread_notifications,
+            "recent_notifications": recent_notifications,
         }
 
     @app.errorhandler(400)

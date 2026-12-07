@@ -38,6 +38,12 @@ def localize_notification(item, lang):
                 title = translate("registration_status_title", lang)
                 message = translate("registration_status_message", lang, event=event,
                                     status=translate(status, lang))
+        elif kind == "event_cancelled":
+            prefix, suffix = "Kegiatan ", " dibatalkan."
+            if message.startswith(prefix) and message.endswith(suffix):
+                event = message[len(prefix):-len(suffix)]
+                title = translate("event_cancelled_title", lang)
+                message = translate("event_cancelled_message", lang, event=event)
     item["display_title"] = title
     item["display_message"] = message
     return item

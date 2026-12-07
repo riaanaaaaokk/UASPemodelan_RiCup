@@ -9,7 +9,7 @@
   {% if event %}
   <section class="record">
     <h2><a href="{{ url_for('master.event_detail', event_id=event._id) }}">{{ event.judul }}</a></h2>
-    <p>{{ event.tanggal }} · {{ t('Pendaftaran') }}: <span class="badge badge--{{ {'diterima':'success','ditolak':'danger','menunggu':'warn'}.get(item.status,'') }}">{{ display_label(item.status) }}</span>{% if payment %} · {{ t('Pembayaran') }}: <span class="badge badge--{{ {'diterima':'success','ditolak':'danger','menunggu':'warn'}.get(payment.status,'') }}">{{ display_label(payment.status) }}</span>{% endif %}</p>
+    <p>{{ event.tanggal }} · {{ t('Pendaftaran') }}: <span class="badge badge--{{ 'success' if certificate else {'diterima':'success','ditolak':'danger','menunggu':'warn'}.get(item.status,'') }}">{{ display_label('selesai') if certificate else display_label(item.status) }}</span>{% if payment %} · {{ t('Pembayaran') }}: <span class="badge badge--{{ {'diterima':'success','ditolak':'danger','menunggu':'warn'}.get(payment.status,'') }}">{{ display_label(payment.status) }}</span>{% endif %}</p>
     <p class="next-step"><strong>{{ t('Langkah berikutnya:') }}</strong>
       {% if item.status == 'menunggu' %}{{ t('menunggu verifikasi panitia.') }}
       {% elif item.status == 'ditolak' %}{{ t('pendaftaran ditolak. Hubungi panitia jika ada pertanyaan.') }}

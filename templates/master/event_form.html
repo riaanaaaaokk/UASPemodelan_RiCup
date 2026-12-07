@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ t('edit_event') if item else t('create_event') }}</h1>
-<form method="post" class="form">
+<form method="post" class="form" enctype="multipart/form-data">
   <label>{{ t('Judul') }} <input name="judul" required value="{{ item.judul if item else '' }}"></label>
   <label>{{ t('Tema') }} <input name="tema" value="{{ item.tema if item else '' }}"></label>
   <label>{{ t('Deskripsi') }} <textarea name="deskripsi">{{ item.deskripsi if item else '' }}</textarea></label>
@@ -14,6 +14,8 @@
   <label>{{ t('Biaya (Rp)') }} <input type="number" min="0" name="biaya" required value="{{ item.biaya if item else '0' }}"></label>
   <label>{{ t('Kuota peserta') }} <input type="number" min="0" name="kuota" value="{{ item.kuota if item and item.kuota else '' }}"><small class="hint">{{ t('Kosongkan atau isi 0 jika tanpa batas.') }}</small></label>
   <label>{{ t('Batas waktu bayar') }} <input type="date" name="batas_bayar" value="{{ item.batas_bayar if item and item.batas_bayar else '' }}"><small class="hint">{{ t('Untuk kegiatan berbayar. Kosongkan jika tidak ada.') }}</small></label>
+  <label>{{ t('event_poster_label') }} <input type="file" name="poster" accept="image/jpeg,image/png,image/webp"><small class="hint">{{ t('event_poster_optional') }}</small></label>
+  {% if item and item.poster %}<img class="event-form__poster" src="{{ url_for('static', filename='uploads/events/' ~ item.poster) }}" alt="{{ t('poster_alt') }}: {{ item.judul }}">{% endif %}
   <button>{{ 'Simpan' if item else 'Tambah' }}</button>
 </form>
 {% endblock %}

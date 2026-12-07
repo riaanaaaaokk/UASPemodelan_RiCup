@@ -7,10 +7,14 @@ from bson import ObjectId
 from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
 from gridfs import GridFS, NoFile
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
+from pymongo.errors import PyMongoError
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 import qrcode
+from werkzeug.utils import secure_filename
 
 from db import col, database
 from i18n import DEFAULT_LANG, get_lang, translate
@@ -20,6 +24,7 @@ from routes.master import oid, required_record
 bp = Blueprint("documents", __name__)
 files = GridFS(database, collection="document_files")
 MAX_PAPER = 10 * 1024 * 1024
+MAX_CERTIFICATE = 10 * 1024 * 1024
 
 
 def _t(key, **kwargs):
@@ -35,6 +40,33 @@ def registration_for_user(registration_id):
     if not current_user.is_admin and registration["user_id"] != ObjectId(current_user.id):
         abort(403)
     return registration
+
+
+def certificate_registration(registration_id):
+    registration = required_record("registrations", registration_id)
+    if registration.get("status") != "diterima":
+        abort(400)
+    if not col("attendance").find_one({"registration_id": registration["_id"]}):
+        abort(400)
+    return registration
+
+
+def valid_pdf(content, limit):
+    if len(content) > limit:
+        return False
+    try:
+        reader = PdfReader(BytesIO(content), strict=True)
+        return not reader.is_encrypted and len(reader.pages) > 0
+    except (PdfReadError, ValueError, OSError, EOFError):
+        return False
+
+
+def delete_gridfs_file(file_id):
+    if file_id:
+        try:
+            files.delete(file_id)
+        except NoFile:
+            pass
 
 
 def pdf_bytes(registration, event, user, number, code, lang=DEFAULT_LANG):
@@ -106,23 +138,34 @@ def download_paper(paper_id):
 @bp.post("/admin/registrations/<registration_id>/certificate")
 @admin
 def issue_certificate(registration_id):
-    registration = required_record("registrations", registration_id)
-    if registration["status"] != "diterima":
+    registration = certificate_registration(registration_id)
+    staged = col("pending_certificates").find_one({"registration_id": registration["_id"]})
+    if not staged:
         abort(400)
-    event = required_record("events", str(registration["event_id"]))
-    user = required_record("users", str(registration["user_id"]))
     old = col("certificates").find_one({"registration_id": registration["_id"]})
     number = old["nomor"] if old else "CERT-" + datetime.now().strftime("%Y%m%d") + "-" + uuid4().hex[:8].upper()
     code = old["kode_verifikasi"] if old else uuid4().hex
-    content = pdf_bytes(registration, event, user, number, code, get_lang(session))
-    file_id = files.put(content, content_type="application/pdf")
-    col("certificates").replace_one({"registration_id": registration["_id"]}, {
-        "registration_id": registration["_id"], "nomor": number, "kode_verifikasi": code,
-        "file_id": file_id, "tanggal_terbit": datetime.now()}, upsert=True)
-    if old and old.get("file_id"):
-        files.delete(old["file_id"])
+    try:
+        content = files.get(staged["file_id"]).read()
+    except NoFile:
+        abort(404)
+    if not valid_pdf(content, MAX_CERTIFICATE):
+        abort(400)
+    file_id = files.put(content, content_type="application/pdf", filename="sertifikat.pdf")
+    try:
+        col("certificates").replace_one({"registration_id": registration["_id"]}, {
+            "registration_id": registration["_id"], "nomor": number, "kode_verifikasi": code,
+            "file_id": file_id, "tanggal_terbit": datetime.now(),
+            "sumber": "unggahan admin", "nama_file": staged.get("nama_file", "sertifikat.pdf")}, upsert=True)
+    except PyMongoError:
+        delete_gridfs_file(file_id)
+        raise
+    if old:
+        delete_gridfs_file(old.get("file_id"))
+    delete_gridfs_file(staged.get("file_id"))
+    col("pending_certificates").delete_one({"_id": staged["_id"]})
     flash(_t("msg_certificate_issued"), "success")
-    return redirect(url_for("participants.registrations"))
+    return redirect(url_for("participants.registrations", page=request.form.get("page", "1")))
 
 
 @bp.get("/certificates/<certificate_id>/download")
@@ -187,26 +230,28 @@ def ticket_pdf(registration_id):
 @bp.post("/admin/registrations/<registration_id>/certificate/upload")
 @admin
 def upload_certificate(registration_id):
-    registration = required_record("registrations", registration_id)
-    if registration["status"] != "diterima":
-        abort(400)
+    registration = certificate_registration(registration_id)
     uploaded = request.files.get("sertifikat")
-    if not uploaded or not uploaded.filename.lower().endswith(".pdf"):
+    filename = secure_filename(uploaded.filename) if uploaded and uploaded.filename else ""
+    if not uploaded or not filename or not filename.lower().endswith(".pdf"):
         abort(400)
-    content = uploaded.stream.read(MAX_PAPER + 1)
-    if len(content) > MAX_PAPER or not content.startswith(b"%PDF"):
+    content = uploaded.stream.read(MAX_CERTIFICATE + 1)
+    if not valid_pdf(content, MAX_CERTIFICATE):
         abort(400)
-    old = col("certificates").find_one({"registration_id": registration["_id"]})
-    number = old["nomor"] if old else "CERT-" + datetime.now().strftime("%Y%m%d") + "-" + uuid4().hex[:8].upper()
-    code = old["kode_verifikasi"] if old else uuid4().hex
-    file_id = files.put(content, content_type="application/pdf")
-    col("certificates").replace_one({"registration_id": registration["_id"]}, {
-        "registration_id": registration["_id"], "nomor": number, "kode_verifikasi": code,
-        "file_id": file_id, "tanggal_terbit": datetime.now(), "sumber": "unggahan admin"}, upsert=True)
-    if old and old.get("file_id"):
-        files.delete(old["file_id"])
+    old = col("pending_certificates").find_one({"registration_id": registration["_id"]})
+    file_id = files.put(content, content_type="application/pdf", filename=filename)
+    try:
+        col("pending_certificates").replace_one({"registration_id": registration["_id"]}, {
+            "registration_id": registration["_id"], "file_id": file_id,
+            "nama_file": filename, "tanggal_upload": datetime.now()}, upsert=True)
+    except PyMongoError:
+        delete_gridfs_file(file_id)
+        raise
+    if old:
+        delete_gridfs_file(old.get("file_id"))
     flash(_t("msg_certificate_uploaded"), "success")
-    return redirect(url_for("participants.registrations"))
+    page = request.form.get("page", "1")
+    return redirect(url_for("participants.registrations", page=page))
 
 
 @bp.get("/verify/<code>")

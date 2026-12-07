@@ -7,18 +7,23 @@ from uuid import uuid4
 
 from bson import ObjectId
 from bson.errors import InvalidId
+from PIL import Image, UnidentifiedImageError
 from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, session, url_for
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font
 from flask_login import current_user, login_required
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from db import col
 from i18n import DEFAULT_LANG, get_lang, translate
 from middleware import role_required
+from routes.notifications import add_notification
 
 bp = Blueprint("master", __name__)
 PHOTO_DIR = Path(__file__).resolve().parent.parent / "static" / "uploads" / "speakers"
+EVENT_POSTER_DIR = Path(__file__).resolve().parent.parent / "static" / "uploads" / "events"
+MAX_EVENT_POSTER = 5 * 1024 * 1024
+EVENT_IMAGE_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
 
 
 def _t(key, **kwargs):
@@ -151,12 +156,16 @@ def event_add():
         if data is not None:
             data["created_by"] = oid(current_user.id)
             data["created_at"] = datetime.now()
-            result = col("events").insert_one(data)
+            try:
+                result = col("events").insert_one(data)
+            except PyMongoError:
+                delete_event_poster(data.get("poster"))
+                raise
             return redirect(url_for("master.event_detail", event_id=result.inserted_id))
     return render_template("master/event_form.html", item=None, categories=col("categories").find())
 
 
-def event_form():
+def event_form(previous=None):
     form = request.form
     category = required_record("categories", form.get("kategori_id"))
     cost = positive_cost(form.get("biaya", "0"))
@@ -180,7 +189,7 @@ def event_form():
         abort(400)
     if not title or cost is None or quota is None or kind not in ("seminar", "workshop", "webinar", "konferensi") or start >= end:
         abort(400)
-    return {
+    data = {
         "judul": title, "tema": form.get("tema", "").strip(),
         "deskripsi": form.get("deskripsi", "").strip(), "jenis": kind,
         "kategori_id": category["_id"], "tanggal": date,
@@ -188,6 +197,43 @@ def event_form():
         "lokasi": form.get("lokasi", "").strip(), "biaya": cost,
         "kuota": quota, "batas_bayar": payment_deadline,
     }
+    data["poster"] = event_poster_from_form((previous or {}).get("poster"))
+    return data
+
+
+def event_poster_from_form(previous=None):
+    uploaded = request.files.get("poster")
+    if not uploaded or not uploaded.filename:
+        return previous
+    content = uploaded.stream.read(MAX_EVENT_POSTER + 1)
+    if len(content) > MAX_EVENT_POSTER:
+        abort(400)
+    try:
+        image = Image.open(BytesIO(content))
+        image_format = image.format
+        if image_format not in EVENT_IMAGE_FORMATS or image.width * image.height > 20_000_000:
+            abort(400)
+        image.verify()
+        image = Image.open(BytesIO(content))
+        image.load()
+    except (Image.DecompressionBombError, UnidentifiedImageError, OSError, ValueError):
+        abort(400)
+
+    EVENT_POSTER_DIR.mkdir(parents=True, exist_ok=True)
+    filename = uuid4().hex + EVENT_IMAGE_FORMATS[image_format]
+    target = EVENT_POSTER_DIR / filename
+    normalized = BytesIO()
+    image.save(normalized, format=image_format, optimize=True)
+    target.write_bytes(normalized.getvalue())
+    return filename
+
+
+def delete_event_poster(filename):
+    if not filename or Path(filename).name != filename:
+        return
+    target = EVENT_POSTER_DIR / filename
+    if target.parent == EVENT_POSTER_DIR and target.is_file():
+        target.unlink()
 
 
 @bp.get("/events/<event_id>")
@@ -213,7 +259,15 @@ def event_detail(event_id):
 def event_edit(event_id):
     item = required_record("events", event_id)
     if request.method == "POST":
-        col("events").update_one({"_id": item["_id"]}, {"$set": event_form()})
+        data = event_form(item)
+        try:
+            col("events").update_one({"_id": item["_id"]}, {"$set": data})
+        except PyMongoError:
+            if data.get("poster") != item.get("poster"):
+                delete_event_poster(data.get("poster"))
+            raise
+        if data.get("poster") != item.get("poster"):
+            delete_event_poster(item.get("poster"))
         return redirect(url_for("master.event_detail", event_id=event_id))
     return render_template("master/event_form.html", item=item, categories=col("categories").find())
 
@@ -222,12 +276,15 @@ def event_edit(event_id):
 @admin
 def event_delete(event_id):
     item = required_record("events", event_id)
-    if col("registrations").find_one({"event_id": item["_id"]}):
-        flash(_t("msg_event_has_registrations"), "error")
-    else:
-        for name in ("event_speakers", "sessions", "committees", "reviews"):
-            col(name).delete_many({"event_id": item["_id"]})
-        col("events").delete_one({"_id": item["_id"]})
+    registrations = list(col("registrations").find({"event_id": item["_id"]}))
+    user_ids = {registration["user_id"] for registration in registrations}
+    for user_id in user_ids:
+        add_notification(user_id, "Kegiatan dibatalkan",
+                         f"Kegiatan {item['judul']} dibatalkan.", "event_cancelled", item["_id"])
+    for name in ("event_speakers", "sessions", "committees", "reviews"):
+        col(name).delete_many({"event_id": item["_id"]})
+    col("events").delete_one({"_id": item["_id"]})
+    delete_event_poster(item.get("poster"))
     return redirect(url_for("master.events"))
 
 

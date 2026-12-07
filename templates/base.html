@@ -6,34 +6,24 @@
   <title>{{ t('app_name') }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
+<body class="{{ 'public-page' if not current_user.is_authenticated else 'account-page' }}">
   <a class="skip-link" href="#main">{{ t('skip_to_content') }}</a>
   {% set endpoint = request.endpoint or '' %}
   {% set is_events_page = endpoint.startswith('master.event') or endpoint in ['master.schedule', 'master.rundown_import', 'materials.index'] %}
   <div class="app-shell">
+    {% if current_user.is_authenticated %}
     <aside class="sidebar" id="app-sidebar" aria-label="{{ t('nav_section') }}">
       <a class="brand" href="{{ url_for('home.index') }}">
-        <span class="brand-mark" aria-hidden="true">S</span>
-        <span class="brand-name">{{ t('app_name') }}</span>
+        <img class="brand-logo" src="{{ url_for('static', filename='images/fst-logo.png') }}" alt="">
+        <span class="brand-name"><strong>{{ t('app_name') }}</strong><small>{{ t('faculty_name') }}</small></span>
       </a>
 
       <nav class="sidebar-nav" aria-label="{{ t('nav_section') }}">
-        {% if current_user.is_authenticated and current_user.is_admin %}
-        <a class="sidebar-link" href="{{ url_for('home.index') }}" aria-current="{{ 'page' if request.endpoint == 'home.index' else 'false' }}">
-          {{ t('nav_dashboard') }}
-        </a>
-        {% else %}
-        <a class="sidebar-link" href="{{ url_for('home.index') }}" aria-current="{{ 'page' if request.endpoint == 'home.index' else 'false' }}">
-          {{ t('nav_home') }}
-        </a>
-        {% endif %}
-        <a class="sidebar-link" href="{{ url_for('master.events') }}" aria-current="{{ 'page' if is_events_page else 'false' }}">
-          {{ t('nav_events') }}
-        </a>
-
-        {% if current_user.is_authenticated %}
-          {% if current_user.is_admin %}
+        {% if current_user.is_admin %}
           <p class="sidebar-caption">{{ t('nav_management') }}</p>
+          <a class="sidebar-link" href="{{ url_for('master.events') }}" aria-current="{{ 'page' if is_events_page else 'false' }}">
+            {{ t('nav_events') }}
+          </a>
           <details class="sidebar-group" {{ 'open' if request.endpoint and (request.endpoint.startswith('master.categories') or request.endpoint.startswith('master.speaker')) }}>
             <summary>{{ t('nav_master_data') }}</summary>
             <div class="sidebar-subnav">
@@ -53,8 +43,11 @@
           <a class="sidebar-link" href="{{ url_for('payments.payment_list') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('payments.') else 'false' }}">
             {{ t('nav_payments') }}
           </a>
-          {% else %}
+        {% else %}
           <p class="sidebar-caption">{{ t('nav_account') }}</p>
+          <a class="sidebar-link" href="{{ url_for('master.events') }}" aria-current="{{ 'page' if is_events_page else 'false' }}">
+            {{ t('nav_events') }}
+          </a>
           <a class="sidebar-link" href="{{ url_for('participants.mine') }}" aria-current="{{ 'page' if request.endpoint == 'participants.mine' else 'false' }}">
             {{ t('nav_my_registrations') }}
           </a>
@@ -64,11 +57,22 @@
           <a class="sidebar-link" href="{{ url_for('home.certificates') }}" aria-current="{{ 'page' if request.endpoint == 'home.certificates' else 'false' }}">
             {{ t('nav_certificates') }}
           </a>
-          {% endif %}
-          <a class="sidebar-link" href="{{ url_for('notifications.index') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('notifications.') else 'false' }}">
+        {% endif %}
+        <a class="sidebar-link" href="{{ url_for('notifications.index') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('notifications.') else 'false' }}">
             {{ t('nav_notifications') }}
             {% if unread_notifications %}<span class="nav-badge" aria-label="{{ t('nav_unread', count=unread_notifications) }}">{{ unread_notifications }}</span>{% endif %}
-          </a>
+        </a>
+        {% if not current_user.is_admin %}
+          <details class="sidebar-group sidebar-guide">
+            <summary>{{ t('nav_guide') }}</summary>
+            <ol>
+              <li>{{ t('guide_choose') }} <a href="{{ url_for('master.events') }}">{{ t('nav_events') }}</a>.</li>
+              <li>{{ t('guide_verify') }}</li>
+              <li>{{ t('guide_payment') }} <a href="{{ url_for('participants.mine') }}">{{ t('nav_my_registrations') }}</a>.</li>
+              <li>{{ t('guide_attend') }}</li>
+              <li>{{ t('guide_certificate') }}</li>
+            </ol>
+          </details>
         {% endif %}
       </nav>
 
@@ -78,49 +82,30 @@
       </div>
       {% endif %}
     </aside>
+    {% endif %}
 
+    {% if current_user.is_authenticated %}
     <button class="sidebar-overlay" id="sidebar-overlay" type="button" aria-label="{{ t('nav_close_menu') }}" hidden></button>
+    {% endif %}
 
-    <div class="app-main">
-      <header class="topbar">
+    <div class="app-main {{ 'app-main--public' if not current_user.is_authenticated }}">
+      <header class="topbar {{ 'topbar--public' if not current_user.is_authenticated }}">
         <div class="header-title">
+          {% if current_user.is_authenticated %}
           <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-controls="app-sidebar" aria-expanded="false" aria-label="{{ t('nav_menu') }}">
             <span aria-hidden="true"></span>
           </button>
-          <div class="header-title__copy">
-            <span class="header-kicker">{{ t('app_name') }}</span>
-            {% if endpoint == 'home.index' %}
-              <strong>{{ t('nav_dashboard') if current_user.is_authenticated and current_user.is_admin else t('nav_home') }}</strong>
-            {% elif is_events_page %}
-              <strong>{{ t('nav_events') }}</strong>
-            {% elif endpoint == 'master.categories' %}
-              <strong>{{ t('nav_categories') }}</strong>
-            {% elif endpoint.startswith('master.speaker') %}
-              <strong>{{ t('nav_speakers') }}</strong>
-            {% elif endpoint.startswith('participants.participant') %}
-              <strong>{{ t('nav_participants') }}</strong>
-            {% elif endpoint == 'participants.registrations' %}
-              <strong>{{ t('nav_registrations') }}</strong>
-            {% elif endpoint.startswith('attendance.') %}
-              <strong>{{ 'Attendance' if lang == 'en' else 'Kehadiran' }}</strong>
-            {% elif endpoint == 'participants.mine' %}
-              <strong>{{ t('nav_my_registrations') }}</strong>
-            {% elif endpoint == 'participants.history' %}
-              <strong>{{ t('nav_history') }}</strong>
-            {% elif endpoint == 'home.certificates' %}
-              <strong>{{ t('nav_certificates') }}</strong>
-            {% elif endpoint.startswith('payments.') %}
-              <strong>{{ t('nav_payments') }}</strong>
-            {% elif endpoint.startswith('notifications.') %}
-              <strong>{{ t('nav_notifications') }}</strong>
-            {% elif endpoint == 'auth.login' %}
-              <strong>{{ t('nav_login') }}</strong>
-            {% elif endpoint == 'auth.register' %}
-              <strong>{{ t('nav_register') }}</strong>
-            {% else %}
-              <strong>{{ t('app_name') }}</strong>
-            {% endif %}
-          </div>
+          {% endif %}
+          {% if not current_user.is_authenticated %}
+          <a class="site-brand" href="{{ url_for('home.index') }}">
+            <img class="brand-logo" src="{{ url_for('static', filename='images/fst-logo.png') }}" alt="">
+            <span class="site-brand__copy"><strong>{{ t('app_name') }}</strong><small>{{ t('faculty_name') }}</small></span>
+          </a>
+          <nav class="primary-nav" aria-label="{{ t('nav_section') }}">
+            <a href="{{ url_for('home.index') }}" aria-current="{{ 'page' if endpoint == 'home.index' else 'false' }}">{{ t('nav_home') }}</a>
+            <a href="{{ url_for('master.events') }}" aria-current="{{ 'page' if is_events_page else 'false' }}">{{ t('nav_events') }}</a>
+          </nav>
+          {% endif %}
         </div>
 
         <div class="header-actions">
@@ -130,10 +115,27 @@
           </nav>
 
           {% if current_user.is_authenticated %}
-          <a class="header-notifications" href="{{ url_for('notifications.index') }}" aria-label="{{ t('nav_notifications') }}{% if unread_notifications %}: {{ t('nav_unread', count=unread_notifications) }}{% endif %}">
-            <span>{{ t('nav_notifications') }}</span>
-            {% if unread_notifications %}<span class="nav-badge" aria-hidden="true">{{ unread_notifications }}</span>{% endif %}
-          </a>
+          <details class="notification-menu">
+            <summary aria-label="{{ t('nav_notifications') }}{% if unread_notifications %}: {{ t('nav_unread', count=unread_notifications) }}{% endif %}" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+              {% if unread_notifications %}<span class="notification-dot" aria-hidden="true"></span>{% endif %}
+            </summary>
+            <div class="notification-popover" role="dialog" aria-label="{{ t('nav_notifications') }}">
+              <strong>{{ t('nav_notifications') }}</strong>
+              {% if recent_notifications %}
+                {% for item in recent_notifications %}
+                <article class="notification-preview">
+                  <strong>{{ item.display_title }}</strong>
+                  <p>{{ item.display_message }}</p>
+                  <small>{{ item.tanggal.strftime('%Y-%m-%d %H:%M') }}</small>
+                </article>
+                {% endfor %}
+              {% else %}
+                <p class="notification-empty">{{ t('Belum ada notifikasi.') }}</p>
+              {% endif %}
+              <a class="notification-all" href="{{ url_for('notifications.index') }}">{{ t('notifications_all') }}</a>
+            </div>
+          </details>
           <div class="profile-chip">
             <span class="profile-avatar" aria-hidden="true">{{ current_user.nama[:1]|upper }}</span>
             <span class="profile-copy">
@@ -143,14 +145,14 @@
           </div>
           {% else %}
           <div class="guest-actions">
-            <a href="{{ url_for('auth.login') }}">{{ t('nav_login') }}</a>
-            <a class="btn" href="{{ url_for('auth.register') }}">{{ t('nav_register') }}</a>
+            <a class="guest-register" href="{{ url_for('auth.register') }}" aria-current="{{ 'page' if endpoint == 'auth.register' else 'false' }}">{{ t('nav_register') }}</a>
+            <a class="btn guest-login" href="{{ url_for('auth.login') }}" aria-current="{{ 'page' if endpoint == 'auth.login' else 'false' }}">{{ t('nav_login') }}</a>
           </div>
           {% endif %}
         </div>
       </header>
 
-      <main class="container" id="main">
+      <main class="container {{ 'auth-container' if endpoint in ['auth.login', 'auth.register'] }}" id="main">
         {% with messages = get_flashed_messages(with_categories=true) %}
           {% for category, message in messages %}
             <div class="flash {{ category }}">{{ message }}</div>

@@ -87,6 +87,7 @@ def _journey(registrations, today):
         journey.append({
             "reg": r, "event": ev, "steps": steps, "next": _next_action(steps),
             "accepted": r["status"] == "diterima",
+            "completed": r["status"] == "diterima" and bool(certs.get(r["_id"])),
             "materials": materials.get(ev["_id"], []) if r["status"] == "diterima" else [],
             "cert": certs.get(r["_id"]),
             "countdown": _countdown(ev["tanggal"], today),
@@ -97,9 +98,40 @@ def _journey(registrations, today):
     return journey
 
 
-def _upcoming(today):
+def _upcoming(today, user_id=None):
     categories = {c["_id"]: c["nama"] for c in col("categories").find()}
-    upcoming = list(col("events").find({"tanggal": {"$gte": today}}).sort([("tanggal", 1), ("_id", 1)]).limit(6))
+    accepted = list(col("registrations").find({"status": "diterima"}, {"_id": 1, "event_id": 1}))
+    registration_ids = [item["_id"] for item in accepted]
+    certificate_ids = {item["registration_id"] for item in col("certificates").find(
+        {"registration_id": {"$in": registration_ids}}, {"registration_id": 1})}
+    accepted_by_event = {}
+    issued_by_event = {}
+    for item in accepted:
+        accepted_by_event[item["event_id"]] = accepted_by_event.get(item["event_id"], 0) + 1
+        if item["_id"] in certificate_ids:
+            issued_by_event[item["event_id"]] = issued_by_event.get(item["event_id"], 0) + 1
+    completed_event_ids = {
+        event_id for event_id, total in accepted_by_event.items()
+        if total and issued_by_event.get(event_id, 0) == total
+    }
+    if user_id:
+        personal_registrations = list(col("registrations").find(
+            {"user_id": user_id, "status": "diterima"}, {"_id": 1, "event_id": 1}))
+        personal_certificate_ids = {
+            item["registration_id"] for item in col("certificates").find(
+                {"registration_id": {"$in": [registration["_id"] for registration in personal_registrations]}},
+                {"registration_id": 1})
+        }
+        completed_event_ids.update(
+            registration["event_id"] for registration in personal_registrations
+            if registration["_id"] in personal_certificate_ids
+        )
+    upcoming = [
+        item for item in col("events").find({"tanggal": {"$gte": today}})
+        if item["_id"] not in completed_event_ids
+    ]
+    upcoming.sort(key=lambda item: (item["tanggal"], item["_id"]))
+    upcoming = upcoming[:6]
     for ev in upcoming:
         ev["kategori_nama"] = categories.get(ev.get("kategori_id"), "-")
     return upcoming
@@ -108,7 +140,8 @@ def _upcoming(today):
 @bp.route("/")
 def index():
     today = date.today().isoformat()
-    upcoming = _upcoming(today)
+    user_id = ObjectId(current_user.id) if current_user.is_authenticated and not current_user.is_admin else None
+    upcoming = _upcoming(today, user_id)
     context = {"upcoming": upcoming, "journey": [], "registered_ids": set(), "today": today}
     if current_user.is_authenticated and current_user.is_admin:
         overview = admin_overview(today)
