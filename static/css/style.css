@@ -437,27 +437,18 @@ input, select, textarea { accent-color: var(--primary); }
   text-decoration: none;
   transition: background-color var(--transition), color var(--transition);
 }
-.sidebar-link::before, .sidebar-subnav a::before {
-  width: 0.45rem;
-  height: 0.45rem;
-  flex: 0 0 0.45rem;
-  border: 1.5px solid #94a3b8;
-  border-radius: 50%;
-  content: "";
-}
+.sidebar-link::before, .sidebar-subnav a::before { display: none; }
 .sidebar-link:hover, .sidebar-group summary:hover, .sidebar-subnav a:hover {
   background: #f1f5f9;
   color: var(--surface-2);
 }
 .sidebar-link[aria-current="page"], .sidebar-subnav a[aria-current="page"] {
   background: #eff6ff;
-  color: var(--surface-2);
+  color: #1d4ed8;
+  box-shadow: inset 3px 0 0 #2563eb;
   font-weight: 700;
 }
-.sidebar-link[aria-current="page"]::before, .sidebar-subnav a[aria-current="page"]::before {
-  border-color: var(--primary);
-  background: var(--primary);
-}
+.sidebar-link[aria-current="page"]::before, .sidebar-subnav a[aria-current="page"]::before { display: none; }
 .sidebar-link .nav-badge { margin-left: auto; }
 .sidebar-group summary { justify-content: space-between; cursor: pointer; list-style: none; }
 .sidebar-group summary::-webkit-details-marker { display: none; }

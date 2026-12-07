@@ -21,6 +21,9 @@
       <nav class="sidebar-nav" aria-label="{{ t('nav_section') }}">
         {% if current_user.is_admin %}
           <p class="sidebar-caption">{{ t('nav_management') }}</p>
+          <a class="sidebar-link" href="{{ url_for('home.index') }}" aria-current="{{ 'page' if endpoint == 'home.index' else 'false' }}">
+            {{ t('nav_home') }}
+          </a>
           <a class="sidebar-link" href="{{ url_for('master.events') }}" aria-current="{{ 'page' if is_events_page else 'false' }}">
             {{ t('nav_events') }}
           </a>
@@ -45,6 +48,9 @@
           </a>
         {% else %}
           <p class="sidebar-caption">{{ t('nav_account') }}</p>
+          <a class="sidebar-link" href="{{ url_for('home.index') }}" aria-current="{{ 'page' if endpoint == 'home.index' else 'false' }}">
+            {{ t('nav_home') }}
+          </a>
           <a class="sidebar-link" href="{{ url_for('master.events') }}" aria-current="{{ 'page' if is_events_page else 'false' }}">
             {{ t('nav_events') }}
           </a>

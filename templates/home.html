@@ -151,6 +151,8 @@
     {% endif %}
     <div class="journey__links">
       <a class="pill" href="{{ url_for('documents.ticket', registration_id=j.reg._id) }}">{{ t('Kartu peserta') }}</a>
+      {% if j.event.jenis == 'konferensi' and not j.cert %}<a class="pill" href="{{ url_for('participants.mine') }}">{{ t('Unggah makalah') }}</a>{% endif %}
+      {% if j.event.jenis == 'konferensi' and not j.cert %}<a class="pill" href="{{ url_for('participants.mine') }}">{{ t('Unggah makalah') }}</a>{% endif %}
       {% for m in j.materials %}<a class="pill" href="{{ url_for('materials.download', material_id=m._id) }}">{{ t('Materi') }}: {{ m.judul }}</a>{% endfor %}
       {% if j.cert %}<a class="pill pill--success" href="{{ url_for('documents.download_certificate', certificate_id=j.cert._id) }}">{{ t('Unduh sertifikat') }}</a>{% endif %}
     </div>

@@ -26,12 +26,19 @@
     <form class="event-delete" method="post" action="{{ url_for('master.event_delete', event_id=event._id) }}" onsubmit="return confirm({{ t('Hapus kegiatan ini?')|tojson }})">
       <button class="btn--danger">{{ t('Hapus kegiatan') }}</button>
     </form>
+    {% if event.get('kuota', 0) > 0 %}<p class="hint">{{ t('Kapasitas peserta:') }} {{ event.jumlah_pendaftar }} / {{ event.kuota }}</p>{% endif %}
   </div>
-  {% elif current_user.is_authenticated %}
+  {% elif can_register %}
   <form class="event-registration" method="post" action="{{ url_for('participants.register_event', event_id=event._id) }}">
     <button>{{ t('register_event') }}</button>
   </form>
-  {% else %}
+  {% elif already_registered %}
+  <p class="event-registration"><span class="badge badge--success">{{ t('msg_already_registered') }}</span></p>
+  {% elif event.tanggal < today %}
+  <p class="event-registration"><span class="hint">{{ t('msg_event_past') }}</span></p>
+  {% elif event.get('kuota', 0) > 0 and event.jumlah_pendaftar >= event.kuota %}
+  <p class="event-registration"><span class="badge badge--warn">{{ t('msg_event_full') }}</span></p>
+  {% elif not current_user.is_authenticated %}
   <p class="event-registration"><a class="btn" href="{{ url_for('auth.login') }}">{{ t('Masuk untuk mendaftar kegiatan') }}</a></p>
   {% endif %}
 </section>
@@ -62,8 +69,8 @@
     <section class="event-panel" aria-labelledby="schedule-title">
       <h2 id="schedule-title">{{ t('Rundown') }}</h2>
       <div class="table-scroll">
-        <table><thead><tr><th>{{ t('Block') }}</th><th>{{ t('Waktu') }}</th><th>{{ t('Durasi (menit)') }}</th><th>{{ t('Agenda') }}</th></tr></thead><tbody>
-        {% for r in rundown %}<tr><td>{% if loop.previtem is not defined or loop.previtem.blok != r.blok %}{{ r.blok }}{% endif %}</td><td>{{ r.mulai }}–{{ r.selesai }}</td><td>{{ r.durasi }}</td><td>{{ r.judul }}</td></tr>{% else %}<tr><td colspan="4">{{ t('Belum ada sesi.') }}</td></tr>{% endfor %}
+        <table><thead><tr><th>{{ t('Block') }}</th><th>{{ t('Waktu') }}</th><th>{{ t('Durasi (menit)') }}</th><th>{{ t('Agenda') }}</th><th>{{ t('Narasumber') }}</th><th>{{ t('Moderator') }}</th></tr></thead><tbody>
+        {% for r in rundown %}<tr><td>{% if loop.previtem is not defined or loop.previtem.blok != r.blok %}{{ r.blok }}{% endif %}</td><td>{{ r.mulai }}–{{ r.selesai }}</td><td>{{ r.durasi }}</td><td>{{ r.judul }}</td><td>{{ r.narasumber }}</td><td>{{ r.moderator }}</td></tr>{% else %}<tr><td colspan="6">{{ t('Belum ada sesi.') }}</td></tr>{% endfor %}
         </tbody></table>
       </div>
     </section>

@@ -127,6 +127,8 @@ def register_event(event_id):
     event = required_record("events", event_id)
     if event["tanggal"] < datetime.now().strftime("%Y-%m-%d"):
         flash(_t("msg_event_past"), "error")
+    elif event.get("kuota", 0) > 0 and col("registrations").count_documents({"event_id": event["_id"]}) >= event["kuota"]:
+        flash(_t("msg_event_full"), "error")
     else:
         try:
             col("registrations").insert_one({"user_id": ObjectId(current_user.id),
@@ -150,11 +152,20 @@ def mine():
     registrations = list(col("registrations").find({"user_id": ObjectId(current_user.id)}).sort("tanggal_daftar", -1))
     events = {event["_id"]: event for event in col("events").find({"_id": {"$in": [r["event_id"] for r in registrations]}})}
     certificates = {p["registration_id"]: p for p in col("certificates").find({"registration_id": {"$in": [r["_id"] for r in registrations]}})}
+    papers = {p["registration_id"]: p for p in col("papers").find({"registration_id": {"$in": [r["_id"] for r in registrations]}})}
     today = date.today().isoformat()
     registrations = [
         registration for registration in registrations
         if registration["_id"] not in certificates
-        and events.get(registration["event_id"], {}).get("tanggal", "") > today
+        and (
+            events.get(registration["event_id"], {}).get("tanggal", "") > today
+            or (
+                events.get(registration["event_id"], {}).get("tanggal", "") == today
+                and registration.get("status") == "diterima"
+                and events.get(registration["event_id"], {}).get("jenis") == "konferensi"
+                and registration["_id"] not in papers
+            )
+        )
     ]
     payments = {p["registration_id"]: p for p in col("payments").find({"registration_id": {"$in": [r["_id"] for r in registrations]}})}
     papers = {p["registration_id"]: p for p in col("papers").find({"registration_id": {"$in": [r["_id"] for r in registrations]}})}

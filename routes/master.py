@@ -138,9 +138,11 @@ def events():
     total = col("events").count_documents(criteria)
     size = 10
     items = list(col("events").find(criteria).sort([("tanggal", 1), ("_id", 1)]).skip((page - 1) * size).limit(size))
-    names = {c["_id"]: c["nama"] for c in col("categories").find()}
+    categories = {c["_id"]: c["nama"] for c in col("categories").find()}
     for item in items:
-        item["kategori_nama"] = names.get(item.get("kategori_id"), "-")
+        item["kategori_nama"] = categories.get(item.get("kategori_id"), "-")
+        item["jumlah_pendaftar"] = col("registrations").count_documents({"event_id": item["_id"]})
+        item["kapasitas_terpenuhi"] = item.get("kuota", 0) > 0 and item["jumlah_pendaftar"] >= item["kuota"]
     filters = {key: value for key, value in (("judul", title), ("kategori", category_id),
                ("dari", date_start), ("sampai", date_end), ("narasumber", speaker)) if value}
     return render_template("master/events.html", items=items, filters=filters,
@@ -248,10 +250,22 @@ def event_detail(event_id):
     reviewers = {user["_id"]: user for user in col("users").find({"_id": {"$in": [r["user_id"] for r in reviews]}}, {"nama": 1})}
     can_review = current_user.is_authenticated and not current_user.is_admin and bool(col("registrations").find_one(
         {"event_id": event["_id"], "user_id": ObjectId(current_user.id), "status": "diterima"}))
+    already_registered = current_user.is_authenticated and bool(col("registrations").find_one(
+        {"event_id": event["_id"], "user_id": ObjectId(current_user.id)}))
+    event["jumlah_pendaftar"] = col("registrations").count_documents({"event_id": event["_id"]})
+    today = datetime.now().strftime("%Y-%m-%d")
+    can_register = (
+        current_user.is_authenticated and not current_user.is_admin
+        and not already_registered
+        and event["tanggal"] >= today
+        and not (event.get("kuota", 0) > 0
+                 and col("registrations").count_documents({"event_id": event["_id"]}) >= event["kuota"])
+    )
     return render_template("master/event_detail.html", event=event,
                            category=category, links=links, speakers=speakers,
-                           sessions=sessions, rundown=rundown_view(sessions), committee=committee, reviews=reviews, reviewers=reviewers,
-                           can_review=can_review, average=(sum(r["rating"] for r in reviews) / len(reviews) if reviews else None))
+                           sessions=sessions, rundown=rundown_view(sessions, speakers), committee=committee, reviews=reviews, reviewers=reviewers,
+                           can_review=can_review, can_register=can_register, already_registered=already_registered, today=today,
+                           average=(sum(r["rating"] for r in reviews) / len(reviews) if reviews else None))
 
 
 @bp.route("/admin/events/<event_id>/edit", methods=["GET", "POST"])
@@ -474,9 +488,12 @@ def duration_minutes(start, end):
     return (end_h * 60 + end_m) - (start_h * 60 + start_m)
 
 
-def rundown_view(sessions):
+def rundown_view(sessions, speakers=None):
+    speakers = speakers or {}
     return [{"blok": s.get("blok", ""), "mulai": s["waktu_mulai"], "selesai": s["waktu_selesai"],
-             "durasi": duration_minutes(s["waktu_mulai"], s["waktu_selesai"]), "judul": s["judul"]}
+             "durasi": duration_minutes(s["waktu_mulai"], s["waktu_selesai"]), "judul": s["judul"],
+             "narasumber": speakers.get(s.get("speaker_id"), {}).get("nama", "-"),
+             "moderator": speakers.get(s.get("moderator_id"), {}).get("nama", "-")}
             for s in sessions]
 
 
