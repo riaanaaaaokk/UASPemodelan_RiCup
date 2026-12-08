@@ -1,22 +1,29 @@
 {% extends "base.html" %}
 {% block content %}
 <p><a href="{{ url_for('home.index') }}">{{ t('← Beranda') }}</a></p>
-<h1>{{ t('Semua sertifikat saya') }}</h1>
+<div class="section-head">
+  <h1>{{ t('Semua sertifikat saya') }}</h1>
+  {% if total %}<span class="hint">{{ t('certificates_found', count=total) }}</span>{% endif %}
+</div>
 {% if items %}
-<div class="cert-grid">
+<div class="cert-grid cert-grid--showcase">
   {% for j in items %}
-  <div class="cert-card">
-    <strong>{{ j.event.judul }}</strong>
+  <article class="cert-card">
+    <span class="cert-card__meta">{{ display_label(j.event.jenis) }}</span>
+    <strong class="cert-card__title">{{ j.event.judul }}</strong>
     <span class="hint">{{ j.event.tanggal }}</span>
-    <span class="hint">{{ t('Nomor:') }} {{ j.cert.nomor }}</span>
-    <div class="journey__links">
+    <span class="hint cert-card__number">{{ t('Nomor:') }} {{ j.cert.nomor }}</span>
+    <div class="journey__links cert-card__actions">
       <a class="pill pill--success" href="{{ url_for('documents.download_certificate', certificate_id=j.cert._id) }}">{{ t('Unduh PDF') }}</a>
       <a class="pill" href="{{ url_for('documents.verify', code=j.cert.kode_verifikasi) }}">{{ t('Verifikasi') }}</a>
     </div>
-  </div>
+  </article>
   {% endfor %}
 </div>
 {% else %}
 <div class="empty" role="status">{{ t('Belum ada sertifikat.') }}</div>
 {% endif %}
+{% with endpoint='home.certificates', label=t('Halaman') ~ ' ' ~ t('Sertifikat saya') %}
+{% include '_pagination.html' %}
+{% endwith %}
 {% endblock %}

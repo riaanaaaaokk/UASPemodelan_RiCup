@@ -43,12 +43,20 @@ def registration_for_user(registration_id):
 
 
 def certificate_registration(registration_id):
+    """Kembalikan (registration, pesan). Pesan berisi alasan bila belum memenuhi syarat."""
     registration = required_record("registrations", registration_id)
     if registration.get("status") != "diterima":
-        abort(400)
+        return registration, _t("msg_certificate_not_eligible")
     if not col("attendance").find_one({"registration_id": registration["_id"]}):
-        abort(400)
-    return registration
+        return registration, _t("msg_certificate_not_eligible")
+    return registration, None
+
+
+def _kembali_ke_pendaftaran():
+    back = request.form.get("back", "").strip()
+    if back.startswith("/admin/registrations"):
+        return redirect(back)
+    return redirect(request.referrer or url_for("home.index"))
 
 
 def valid_pdf(content, limit):
@@ -103,15 +111,25 @@ def upload_paper(registration_id):
     if registration["status"] != "diterima":
         abort(403)
     event = required_record("events", str(registration["event_id"]))
-    if event["jenis"] != "konferensi":
-        abort(400)
+    tujuan = redirect(url_for("participants.mine"))
     uploaded = request.files.get("makalah")
     title = request.form.get("judul", "").strip()
-    if not uploaded or not uploaded.filename.lower().endswith(".pdf") or not title:
-        abort(400)
+    if not title:
+        flash(_t("msg_title_required"), "error")
+        return tujuan
+    if not uploaded or not uploaded.filename:
+        flash(_t("msg_upload_required"), "error")
+        return tujuan
+    if not uploaded.filename.lower().endswith(".pdf"):
+        flash(_t("msg_upload_format"), "error")
+        return tujuan
     content = uploaded.stream.read(MAX_PAPER + 1)
-    if len(content) > MAX_PAPER or not content.startswith(b"%PDF"):
-        abort(400)
+    if len(content) > MAX_PAPER:
+        flash(_t("msg_upload_too_large"), "error")
+        return tujuan
+    if not content.startswith(b"%PDF"):
+        flash(_t("msg_upload_unreadable"), "error")
+        return tujuan
     old = col("papers").find_one({"registration_id": registration["_id"]})
     file_id = files.put(content, content_type="application/pdf")
     col("papers").replace_one({"registration_id": registration["_id"]}, {
@@ -138,34 +156,51 @@ def download_paper(paper_id):
 @bp.post("/admin/registrations/<registration_id>/certificate")
 @admin
 def issue_certificate(registration_id):
-    registration = certificate_registration(registration_id)
+    registration, pesan = certificate_registration(registration_id)
+    if pesan:
+        flash(pesan, "error")
+        return _kembali_ke_pendaftaran()
     staged = col("pending_certificates").find_one({"registration_id": registration["_id"]})
-    if not staged:
-        abort(400)
     old = col("certificates").find_one({"registration_id": registration["_id"]})
     number = old["nomor"] if old else "CERT-" + datetime.now().strftime("%Y%m%d") + "-" + uuid4().hex[:8].upper()
     code = old["kode_verifikasi"] if old else uuid4().hex
-    try:
-        content = files.get(staged["file_id"]).read()
-    except NoFile:
-        abort(404)
+    if staged:
+        # Admin sudah mengunggah PDF sendiri: pakai berkas itu.
+        try:
+            content = files.get(staged["file_id"]).read()
+        except NoFile:
+            abort(404)
+        source = "unggahan admin"
+        filename = staged.get("nama_file", "sertifikat.pdf")
+    else:
+        # Tidak ada unggahan: buat sertifikat PDF otomatis lengkap dengan QR validasi.
+        event = required_record("events", str(registration["event_id"]))
+        user = required_record("users", str(registration["user_id"]))
+        content = pdf_bytes(registration, event, user, number, code, get_lang(session))
+        source = "dibuat sistem"
+        filename = "sertifikat.pdf"
     if not valid_pdf(content, MAX_CERTIFICATE):
-        abort(400)
-    file_id = files.put(content, content_type="application/pdf", filename="sertifikat.pdf")
+        flash(_t("msg_upload_unreadable"), "error")
+        return _kembali_ke_pendaftaran()
+    file_id = files.put(content, content_type="application/pdf", filename=filename)
     try:
         col("certificates").replace_one({"registration_id": registration["_id"]}, {
             "registration_id": registration["_id"], "nomor": number, "kode_verifikasi": code,
             "file_id": file_id, "tanggal_terbit": datetime.now(),
-            "sumber": "unggahan admin", "nama_file": staged.get("nama_file", "sertifikat.pdf")}, upsert=True)
+            "sumber": source, "nama_file": filename}, upsert=True)
     except PyMongoError:
         delete_gridfs_file(file_id)
         raise
     if old:
         delete_gridfs_file(old.get("file_id"))
-    delete_gridfs_file(staged.get("file_id"))
-    col("pending_certificates").delete_one({"_id": staged["_id"]})
+    if staged:
+        delete_gridfs_file(staged.get("file_id"))
+        col("pending_certificates").delete_one({"_id": staged["_id"]})
     flash(_t("msg_certificate_issued"), "success")
-    return redirect(url_for("participants.registrations", page=request.form.get("page", "1")))
+    back = request.form.get("back", "").strip()
+    if back.startswith("/admin/registrations"):
+        return redirect(back)
+    return redirect(url_for("participants.registrations"))
 
 
 @bp.get("/certificates/<certificate_id>/download")
@@ -230,14 +265,26 @@ def ticket_pdf(registration_id):
 @bp.post("/admin/registrations/<registration_id>/certificate/upload")
 @admin
 def upload_certificate(registration_id):
-    registration = certificate_registration(registration_id)
+    registration, pesan = certificate_registration(registration_id)
+    if pesan:
+        flash(pesan, "error")
+        return _kembali_ke_pendaftaran()
+    tujuan = _kembali_ke_pendaftaran()
     uploaded = request.files.get("sertifikat")
     filename = secure_filename(uploaded.filename) if uploaded and uploaded.filename else ""
-    if not uploaded or not filename or not filename.lower().endswith(".pdf"):
-        abort(400)
+    if not uploaded or not filename:
+        flash(_t("msg_upload_required"), "error")
+        return tujuan
+    if not filename.lower().endswith(".pdf"):
+        flash(_t("msg_upload_format"), "error")
+        return tujuan
     content = uploaded.stream.read(MAX_CERTIFICATE + 1)
+    if len(content) > MAX_CERTIFICATE:
+        flash(_t("msg_upload_too_large"), "error")
+        return tujuan
     if not valid_pdf(content, MAX_CERTIFICATE):
-        abort(400)
+        flash(_t("msg_upload_unreadable"), "error")
+        return tujuan
     old = col("pending_certificates").find_one({"registration_id": registration["_id"]})
     file_id = files.put(content, content_type="application/pdf", filename=filename)
     try:
@@ -250,8 +297,10 @@ def upload_certificate(registration_id):
     if old:
         delete_gridfs_file(old.get("file_id"))
     flash(_t("msg_certificate_uploaded"), "success")
-    page = request.form.get("page", "1")
-    return redirect(url_for("participants.registrations", page=page))
+    back = request.form.get("back", "").strip()
+    if back.startswith("/admin/registrations"):
+        return redirect(back)
+    return redirect(url_for("participants.registrations"))
 
 
 @bp.get("/verify/<code>")

@@ -11,6 +11,17 @@ from bson import ObjectId
 from models.user import User
 
 
+def sample_pdf(label=b"uploaded"):
+    """PDF minimal yang valid agar lolos validasi PdfReader."""
+    from reportlab.pdfgen import canvas
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer)
+    pdf.drawString(72, 72, label.decode())
+    pdf.showPage()
+    pdf.save()
+    return buffer.getvalue()
+
+
 class Collection:
     def __init__(self, records=()):
         self.records = list(records)
@@ -35,7 +46,7 @@ class FakeFiles:
     def __init__(self):
         self.uploads = []
 
-    def put(self, content, content_type):
+    def put(self, content, content_type, filename=None):
         self.uploads.append((content, content_type))
         return ObjectId()
 
@@ -49,6 +60,7 @@ class DocumentCertificateRouteTests(unittest.TestCase):
         self.collections = {
             "attendance": Collection(),
             "certificates": Collection(),
+            "pending_certificates": Collection(),
             "registrations": Collection([{
                 "_id": self.registration_id,
                 "event_id": self.event_id,
@@ -62,7 +74,7 @@ class DocumentCertificateRouteTests(unittest.TestCase):
             patch.object(documents, "col", self.col),
             patch.object(documents, "required_record", self.required_record),
             patch.object(documents, "files", self.files),
-            patch.object(documents, "pdf_bytes", return_value=b"%PDF-generated"),
+            patch.object(documents, "pdf_bytes", side_effect=lambda *a, **k: sample_pdf(b"generated")),
             patch.object(app_module, "col", self.col),
             patch.object(app_module, "get_user_by_id", self.get_user_by_id),
         ]
@@ -110,7 +122,7 @@ class DocumentCertificateRouteTests(unittest.TestCase):
     def upload_certificate(self):
         return self.client.post(
             f"/admin/registrations/{self.registration_id}/certificate/upload",
-            data={"sertifikat": (BytesIO(b"%PDF-uploaded"), "certificate.pdf")},
+            data={"sertifikat": (BytesIO(sample_pdf()), "certificate.pdf")},
             content_type="multipart/form-data",
         )
 
@@ -119,7 +131,8 @@ class DocumentCertificateRouteTests(unittest.TestCase):
             with self.subTest(issue=issue.__name__):
                 response = issue()
 
-                self.assertEqual(response.status_code, 400)
+                # Syarat belum terpenuhi -> pesan di halaman, bukan error 400.
+                self.assertEqual(response.status_code, 302)
                 self.assertEqual(self.collections["certificates"].records, [])
                 self.assertEqual(self.files.uploads, [])
 
@@ -134,7 +147,8 @@ class DocumentCertificateRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(self.collections["certificates"].records), 1)
         self.assertEqual(len(self.files.uploads), 1)
-        self.assertEqual(self.files.uploads[0], (b"%PDF-generated", "application/pdf"))
+        self.assertTrue(self.files.uploads[0][0].startswith(b"%PDF-"))
+        self.assertEqual(self.files.uploads[0][1], "application/pdf")
 
     def test_upload_certificate_requires_accepted_checked_in_registration(self):
         self.collections["attendance"].records.append({
@@ -145,9 +159,13 @@ class DocumentCertificateRouteTests(unittest.TestCase):
         response = self.upload_certificate()
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(len(self.collections["certificates"].records), 1)
+        # Unggahan admin hanya menjadikan sertifikat "tertunda" (pending);
+        # penerbitan final tetap lewat langkah konfirmasi terpisah.
+        self.assertEqual(len(self.collections["pending_certificates"].records), 1)
+        self.assertEqual(len(self.collections["certificates"].records), 0)
         self.assertEqual(len(self.files.uploads), 1)
-        self.assertEqual(self.files.uploads[0], (b"%PDF-uploaded", "application/pdf"))
+        self.assertTrue(self.files.uploads[0][0].startswith(b"%PDF-"))
+        self.assertEqual(self.files.uploads[0][1], "application/pdf")
 
     def test_non_accepted_registration_cannot_receive_certificate(self):
         for status in ("menunggu", "ditolak"):
@@ -162,7 +180,7 @@ class DocumentCertificateRouteTests(unittest.TestCase):
                     with self.subTest(issue=issue.__name__):
                         response = issue()
 
-                        self.assertEqual(response.status_code, 400)
+                        self.assertEqual(response.status_code, 302)
                         self.assertEqual(self.collections["certificates"].records, [])
                         self.assertEqual(self.files.uploads, [])
 

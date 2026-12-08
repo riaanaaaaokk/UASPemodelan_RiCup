@@ -184,7 +184,8 @@ class CertificateRouteTests(unittest.TestCase):
             data={"sertifikat": (BytesIO(make_pdf()), "certificate.pdf")},
             content_type="multipart/form-data",
         )
-        self.assertEqual(response.status_code, 400)
+        # Berkas tanpa nama/ekstensi salah ditolak dengan pesan, bukan halaman error 400.
+        self.assertEqual(response.status_code, 302)
         self.assertEqual(self.gridfs.content, {})
 
         self.collections["attendance"].records.append({"registration_id": self.registration_id})
@@ -193,25 +194,27 @@ class CertificateRouteTests(unittest.TestCase):
             data={"sertifikat": (BytesIO(b"%PDF-1.7\nnot a real PDF"), "fake.pdf")},
             content_type="multipart/form-data",
         )
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 302)
         self.assertEqual(self.gridfs.content, {})
 
     def test_uploaded_pdf_is_staged_then_published_byte_for_byte(self):
         original = make_pdf()
         response = self.client.post(
             f"/admin/registrations/{self.registration_id}/certificate/upload",
-            data={"page": "2", "sertifikat": (BytesIO(original), "participant-certificate.pdf")},
+            data={"back": "/admin/registrations?page_" + str(self.registration["event_id"]) + "=2",
+                  "sertifikat": (BytesIO(original), "participant-certificate.pdf")},
             content_type="multipart/form-data",
         )
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.location, "/admin/registrations?page=2")
+        # Kembali ke panel kegiatan yang sedang dibuka.
+        self.assertEqual(response.location, "/admin/registrations?page_" + str(self.registration["event_id"]) + "=2")
         self.assertEqual(self.collections["certificates"].records, [])
 
         staged = self.collections["pending_certificates"].records[0]
         self.assertEqual(self.gridfs.content[staged["file_id"]], original)
         response = self.client.post(
             f"/admin/registrations/{self.registration_id}/certificate",
-            data={"page": "2"},
+            data={"back": "/admin/registrations?page_" + str(self.registration["event_id"]) + "=2"},
         )
         self.assertEqual(response.status_code, 302)
         certificate = self.collections["certificates"].records[0]
@@ -225,7 +228,7 @@ class CertificateRouteTests(unittest.TestCase):
         response = self.client.post(
             f"/admin/registrations/{self.registration_id}/certificate",
         )
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 302)
 
     def test_registration_decisions_only_accept_or_reject(self):
         self.registration["status"] = "menunggu"
@@ -241,7 +244,9 @@ class CertificateRouteTests(unittest.TestCase):
             f"/admin/registrations/{self.registration_id}/status",
             data={"status": "menunggu"},
         )
-        self.assertEqual(response.status_code, 400)
+        # Status tidak dikenal ditolak dengan pesan, bukan halaman error 400.
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.collections["registrations"].records[0]["status"], "diterima")
 
     def test_registration_page_disables_certificate_publish_without_checkin(self):
         self.collections["attendance"].records.clear()

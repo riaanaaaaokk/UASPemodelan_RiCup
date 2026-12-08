@@ -1,4 +1,38 @@
+# Python
 __pycache__/
-.env
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environment
 venv/
-*.pyc
+.venv/
+env/
+ENV/
+
+# Konfigurasi lokal (berisi kredensial) — jangan di-commit
+.env
+.env.*
+!.env.example
+
+# Log
+*.log
+server.log
+
+# Berkas unggahan pengguna.
+# Poster kegiatan dan foto narasumber IKUT di-commit agar tampil di mesin lain.
+# Bukti pembayaran tidak pernah ditulis ke disk (disimpan di MongoDB GridFS).
+static/uploads/*
+!static/uploads/.gitkeep
+!static/uploads/events/
+!static/uploads/events/**
+!static/uploads/speakers/
+!static/uploads/speakers/**
+!static/uploads/**/.gitkeep
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

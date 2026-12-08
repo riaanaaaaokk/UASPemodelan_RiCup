@@ -1,6 +1,30 @@
-# Menjalankan aplikasi (Windows PowerShell)
+# RiCup — Seminar & Conference Management
 
-## Siapkan aplikasi
+Aplikasi web untuk mengelola kegiatan seminar, workshop, webinar, dan konferensi: mulai dari
+pendaftaran peserta, verifikasi pembayaran, kehadiran, materi, makalah, sampai penerbitan
+sertifikat PDF yang bisa diverifikasi publik lewat QR code.
+
+Dibuat dengan Flask + MongoDB (Atlas), antarmuka dua bahasa (Indonesia/English).
+
+---
+
+## Daftar isi
+
+- [Menjalankan aplikasi](#menjalankan-aplikasi)
+- [Data demo](#data-demo)
+- [Menjalankan pengujian](#menjalankan-pengujian)
+- [Peran pengguna](#peran-pengguna)
+- [Fitur](#fitur)
+- [Peta halaman](#peta-halaman)
+- [Struktur proyek](#struktur-proyek)
+- [Konvensi pengembangan](#konvensi-pengembangan)
+- [Pemecahan masalah](#pemecahan-masalah)
+
+---
+
+## Menjalankan aplikasi
+
+### 1. Siapkan aplikasi (Windows PowerShell)
 
 ```powershell
 py -m venv .venv
@@ -10,9 +34,10 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-Isi `MONGO_URI` dan `MONGO_DB` di `.env` dengan konfigurasi MongoDB yang berlaku. File `.env` hanya untuk lokal; jangan commit.
+Isi `MONGO_URI` dan `MONGO_DB` di `.env` dengan konfigurasi MongoDB yang berlaku.
+File `.env` hanya untuk lokal; **jangan di-commit**.
 
-## Jika aktivasi venv diblokir
+### 2. Jika aktivasi venv diblokir
 
 Izinkan skrip hanya untuk sesi PowerShell ini, lalu coba aktivasi lagi:
 
@@ -28,9 +53,10 @@ Atau jalankan Python dari venv tanpa aktivasi:
 .\.venv\Scripts\python.exe app.py
 ```
 
-## Siapkan database dan admin
+### 3. Siapkan database dan admin
 
-Masukkan password saat diminta (input tidak ditampilkan), jalankan inisialisasi, lalu hapus variabel dari sesi:
+Masukkan password saat diminta (input tidak ditampilkan), jalankan inisialisasi, lalu
+hapus variabel dari sesi:
 
 ```powershell
 $adminPassword = Read-Host "Password admin" -AsSecureString
@@ -39,7 +65,10 @@ $env:ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $adminPassword).Pa
 Remove-Item Env:ADMIN_PASSWORD
 ```
 
-## Jalankan web
+`init_db.py` **aman dijalankan ulang**: tidak menghapus data. Koleksi, index, kategori, dan
+akun admin hanya dibuat jika belum ada.
+
+### 4. Jalankan web
 
 ```powershell
 .\.venv\Scripts\python.exe app.py
@@ -51,8 +80,245 @@ Buka `http://127.0.0.1:5000`. Jika port 5000 sedang digunakan, jalankan di port 
 .\.venv\Scripts\python.exe -m flask --app app run --port 5001
 ```
 
-Buka `http://127.0.0.1:5001`.
+---
 
-## Jika akses MongoDB ditolak
+## Data demo
 
-Periksa `MONGO_URI`, status cluster, pengguna database, dan allowlist IP untuk alamat jaringan saat ini. Pertahankan TLS dan batasi allowlist ke alamat yang diperlukan.
+`seed_demo.py` mengisi data contoh agar panel admin dan halaman peserta tidak kosong.
+Semua data ditandai `_demo: True` sehingga bisa dibersihkan tanpa menyentuh data asli.
+
+```powershell
+# buat data demo
+.\.venv\Scripts\python.exe seed_demo.py
+
+# hapus semua data demo
+.\.venv\Scripts\python.exe seed_demo.py --clean
+```
+
+Yang dibuat: kegiatan `[DEMO] …`, peserta demo (password `Demo12345!`), pendaftaran,
+pembayaran dengan bukti transfer, dan sertifikat.
+
+> Data demo hanya untuk pengembangan dan demonstrasi. Jangan gunakan pada data sesungguhnya.
+
+---
+
+## Menjalankan pengujian
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -q
+```
+
+Saat ini **35 test** di 7 berkas:
+
+| Berkas | Cakupan |
+| --- | --- |
+| `test_attendance.py` | perhitungan kehadiran |
+| `test_attendance_routes.py` | route check-in |
+| `test_certificate_routes.py` | penerbitan & unduh sertifikat |
+| `test_documents.py` | validasi PDF, kartu peserta, makalah |
+| `test_event_posters.py` | unggah poster kegiatan |
+| `test_i18n.py` | keseimbangan kunci ID/EN & kunci di template |
+| `test_reports.py` | laporan, ekspor, hapus kegiatan |
+
+Test memakai **test double** (FakeCollection) untuk MongoDB. Batasannya: tidak ada
+`.aggregate`, `find_one` hanya satu argumen posisional, `find` tanpa argumen projection,
+dan `tanggal_daftar` bisa berupa string. Kode harus tetap kompatibel dengan batasan ini.
+
+> Jika sebuah test gagal, tentukan dulu apakah itu bug nyata atau test double yang usang.
+> **Jangan melonggarkan validasi aplikasi hanya agar test lama lulus** — perbaiki test-nya.
+
+`pytest` tidak dipakai; gunakan `unittest` bawaan.
+
+---
+
+## Peran pengguna
+
+| Peran | Akses |
+| --- | --- |
+| **Tamu** | Beranda, daftar kegiatan, detail kegiatan, verifikasi sertifikat publik |
+| **Peserta** | Semua di atas + pendaftaran, pembayaran, makalah, kehadiran, riwayat, sertifikat |
+| **Admin** | Seluruh data master, verifikasi, kehadiran, laporan, ekspor, penerbitan sertifikat |
+
+---
+
+## Fitur
+
+### Untuk peserta
+
+- **Pendaftaran kegiatan** — daftar sekali per kegiatan; status `menunggu` → `diterima`/`ditolak`.
+- **Unggah bukti pembayaran** — JPG/PNG/PDF, diverifikasi admin; bisa unggah ulang bila ditolak.
+- **Unggah makalah** (khusus konferensi) — PDF, tersimpan di GridFS.
+- **Kartu peserta** — halaman dan PDF, bisa ditunjukkan saat check-in.
+- **Progres kegiatan** — ringkasan langkah per kegiatan (daftar → verifikasi → bayar → makalah
+  → sertifikat) dengan penanda langkah berikutnya.
+- **Riwayat kegiatan** dan **sertifikat saya** — unduh PDF dan verifikasi lewat kode unik.
+- **Notifikasi** — pemberitahuan perubahan status pendaftaran, pembayaran, dan pembatalan kegiatan.
+
+### Untuk admin
+
+- **Dashboard** — KPI, panel "Perlu tindakan segera", dan ringkasan status.
+- **Data master** — kategori, narasumber, pengguna; kegiatan beserta poster, susunan acara
+  (rundown), narasumber, dan kepanitiaan.
+- **Pendaftaran** — verifikasi status pendaftar, unggah/terbitkan sertifikat.
+- **Kehadiran** — check-in peserta per kegiatan.
+- **Pembayaran** — verifikasi bukti transfer, lihat foto bukti.
+- **Materi** — unggah bahan kegiatan untuk peserta yang diterima.
+- **Laporan** — rekap per kegiatan, ekspor peserta ke Excel (`.xlsx`), impor rundown dari Excel.
+- **Penerbitan sertifikat** — dua jalur: unggah PDF sendiri, atau biarkan sistem membuatkannya
+  otomatis lengkap dengan QR verifikasi.
+
+### Lintas fitur
+
+- **Dua bahasa** (ID/EN) — tombol ganti bahasa di sidebar; semua teks lewat `i18n.py`.
+- **Verifikasi sertifikat publik** — `/verify/<kode>` tanpa login, aman dibagikan.
+- **Notifikasi yang bisa diklik** — langsung menuju halaman terkait.
+
+---
+
+## Peta halaman
+
+### Publik dan peserta
+
+| URL | Keterangan |
+| --- | --- |
+| `/` | Beranda (tamu) atau dashboard peserta |
+| `/events` | Daftar kegiatan + filter judul/kategori/tanggal/narasumber |
+| `/events/<id>` | Detail kegiatan, pendaftaran |
+| `/my-registrations` | Pendaftaran aktif: pembayaran, makalah, kartu peserta |
+| `/my-history` | Riwayat kegiatan yang sudah selesai |
+| `/sertifikat` | Semua sertifikat, 8 per halaman |
+| `/notifications` | Daftar notifikasi |
+| `/verify/<kode>` | Verifikasi sertifikat (publik) |
+| `/registrations/<id>/ticket` | Kartu peserta (HTML) |
+| `/registrations/<id>/ticket.pdf` | Kartu peserta (PDF) |
+| `/certificates/<id>/download` | Unduh sertifikat PDF |
+| `/lang/<code>` | Ganti bahasa (`id` / `en`) |
+
+### Admin
+
+| URL | Keterangan |
+| --- | --- |
+| `/admin/dashboard` | Dashboard & KPI |
+| `/admin/categories` | Kelola kategori |
+| `/admin/speakers` | Kelola narasumber |
+| `/admin/participants` | Kelola pengguna |
+| `/admin/events/new`, `/admin/events/<id>/edit` | Tambah/ubah kegiatan |
+| `/admin/events/<id>/schedule` | Susunan acara + impor rundown |
+| `/admin/events/<id>/materials` | Materi kegiatan |
+| `/admin/registrations` | Verifikasi pendaftaran & sertifikat |
+| `/admin/attendance` | Check-in kehadiran |
+| `/admin/payments` | Verifikasi pembayaran |
+| `/admin/events/<id>/report` | Laporan kegiatan |
+| `/admin/events/<id>/participants.xlsx` | Ekspor peserta |
+
+Halaman beranda admin juga memuat pagination dan panel yang bisa dilipat.
+
+---
+
+## Struktur proyek
+
+```
+app.py              # create_app, filter template, konteks global
+db.py               # koneksi MongoDB, helper koleksi & GridFS
+i18n.py             # kamus teks ID/EN
+middleware.py       # proteksi route (login/admin)
+init_db.py          # inisialisasi koleksi, index, kategori, admin
+seed_demo.py        # data demo (bisa dibersihkan)
+models/             # model bantuan (attendance, user)
+routes/             # blueprint per domain
+  auth.py           #   login, register, ganti bahasa
+  home.py           #   beranda, dashboard peserta, sertifikat
+  master.py         #   kategori, narasumber, kegiatan, rundown
+  participants.py   #   pendaftaran, riwayat, data peserta
+  attendance.py     #   kehadiran
+  payments.py       #   pembayaran
+  documents.py      #   PDF: sertifikat, kartu peserta, makalah
+  materials.py      #   materi kegiatan
+  notifications.py  #   notifikasi
+  reports.py        #   laporan & ekspor
+  reviews.py        #   ulasan peserta
+templates/          # Jinja2, dipisah per domain
+  _pagination.html        # pagination `?page=N`
+  _pagination_event.html  # pagination `?page_<event_id>=N`
+static/css/style.css
+static/uploads/     # poster kegiatan, foto narasumber (GridFS untuk berkas)
+tests/              # unittest
+```
+
+### Koleksi MongoDB
+
+`users`, `categories`, `events`, `speakers`, `event_speakers`, `committees`, `sessions`,
+`registrations`, `attendance`, `payments`, `certificates`, `materials`, `notifications`,
+`reviews`, `papers`, `pending_certificates`.
+
+GridFS (empat bucket, masing-masing `<nama>.files` + `<nama>.chunks`):
+
+- `payment_files` — bukti transfer
+- `document_files` — sertifikat dan makalah (PDF)
+- `material_files` — materi kegiatan
+- `fs` — bucket default, dipakai untuk poster kegiatan
+
+Index unik penting:
+
+- `registrations.user_id_1_event_id_1` — satu pendaftaran per peserta per kegiatan
+- `reviews.user_id_1_event_id_1`
+- `certificates.registration_id_1`, `certificates.nomor_1`, `certificates.kode_verifikasi_1`
+
+---
+
+## Konvensi pengembangan
+
+Beberapa keputusan yang perlu dijaga agar tampilan dan perilaku tetap konsisten.
+
+**Bahasa ganda.** Semua teks yang dilihat pengguna harus lewat `t(...)`. Tambahkan kunci baru
+ke **kedua** kamus (`TEXTS["id"]` dan `TEXTS["en"]`) dengan jumlah kunci tetap sama —
+`test_i18n` akan gagal bila tidak seimbang. Banyak kunci memakai teks Indonesia apa adanya,
+mis. `t('Lihat semua')`.
+
+**Pagination.** Selalu pakai partial yang sudah ada agar tampilannya seragam:
+
+- `_pagination.html` — parameter `?page=N`
+- `_pagination_event.html` — parameter `?page_<event_id>=N` untuk daftar yang dikelompokkan per kegiatan
+
+**Pengelompokan per kegiatan.** Halaman pendaftaran, kehadiran, dan pembayaran admin
+dikelompokkan dalam accordion (`<details>`) tertutup secara default, menampilkan nama kegiatan
+dan jumlah item yang perlu tindakan. Pagination di dalamnya independen per kegiatan.
+
+**Kembali ke halaman asal.** Form aksi mengirim hidden input `back` berisi
+`request.full_path.rstrip('?')` sehingga pengguna kembali ke halaman dan panel yang sama
+setelah beraksi. Server memvalidasi prefix path `back` sebelum melakukan redirect.
+
+**Hapus kegiatan.** `event_delete` menghapus pembayaran, kehadiran, `pending_certificates`,
+materi, dan notifikasi, tetapi **mempertahankan `registrations`, `certificates`, dan `papers`**
+sebagai riwayat peserta. Kontrak ini diuji di `test_reports.py`.
+
+**Sertifikat.** Ada dua jalur penerbitan: bila admin mengunggah PDF sendiri, berkas itu yang
+dipakai; bila tidak, sistem membuat PDF otomatis lewat `pdf_bytes()` (termasuk QR verifikasi).
+
+**Cache aset.** `ASSET_VERSION` dihitung dari mtime `style.css` dan `templates/base.html`,
+jadi perubahan CSS langsung terpakai tanpa perlu hard-refresh.
+
+**Tanggal.** Nilai tanggal bisa berupa `date`, `datetime`, atau string (mis. dari data lama).
+Gunakan filter `| waktu` di template, jangan memanggil `strftime` langsung.
+
+**Responsif.** Di bawah 760px layout menumpuk satu kolom.
+
+---
+
+## Pemecahan masalah
+
+**Akses MongoDB ditolak.** Periksa `MONGO_URI`, status cluster, pengguna database, dan allowlist
+IP untuk alamat jaringan saat ini. Pertahankan TLS dan batasi allowlist ke alamat yang diperlukan.
+
+**Perubahan kode/CSS tidak muncul.** Restart server. Pastikan tidak ada proses Python lama yang
+masih melayani port tersebut:
+
+```powershell
+Get-Process python | Stop-Process -Force
+```
+
+**Port 5000 dipakai.** Jalankan dengan `--port 5001` seperti contoh di atas.
+
+**Poster kegiatan atau foto narasumber tidak tampil.** Pastikan berkas ada di
+`static/uploads/events/` atau `static/uploads/speakers/` dan formatnya JPG/PNG/WEBP.
+

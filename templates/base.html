@@ -4,12 +4,47 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ t('app_name') }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ asset_version }}">
 </head>
 <body class="{{ 'public-page' if not current_user.is_authenticated else 'account-page' }}">
   <a class="skip-link" href="#main">{{ t('skip_to_content') }}</a>
   {% set endpoint = request.endpoint or '' %}
   {% set is_events_page = endpoint.startswith('master.event') or endpoint in ['master.schedule', 'master.rundown_import', 'materials.index'] %}
+  {% macro side_icon(name, tone) -%}
+    <span class="sidebar-icon sidebar-icon--{{ tone }}" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false">
+        {%- if name == 'home' -%}
+          <path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h5v-6h3v6h5V9.5" />
+        {%- elif name == 'events' -%}
+          <path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5v-13ZM8 3v4m8-4v4M4 11h16" />
+        {%- elif name == 'categories' -%}
+          <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
+        {%- elif name == 'speakers' -%}
+          <path d="M12 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6" />
+        {%- elif name == 'participants' -%}
+          <path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2.5 19c0-3.2 2.9-5.2 6.5-5.2s6.5 2 6.5 5.2M17 11.5a2.6 2.6 0 0 0 0-5.2M18 19c0-2.2-.8-3.6-2-4.5" />
+        {%- elif name == 'registrations' -%}
+          <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5m-5 4h5" />
+        {%- elif name == 'attendance' -%}
+          <path d="M9 4H5.5v16H9m6-16h3.5v16H15M4 12h16M15 9l3 3-3 3" />
+        {%- elif name == 'payments' -%}
+          <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5v9A1.5 1.5 0 0 1 19.5 18h-15A1.5 1.5 0 0 1 3 16.5v-9ZM3 10h18M6.5 14.5h3" />
+        {%- elif name == 'my_registrations' -%}
+          <path d="M12 4.5 14 9l5 .4-3.8 3.3 1.2 4.8L12 15l-4.4 2.5 1.2-4.8L5 9.4 10 9z" />
+        {%- elif name == 'history' -%}
+          <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4.5V10h5.5M12 8v4.5l3 1.8" />
+        {%- elif name == 'certificates' -%}
+          <path d="M5 4h14v11H5zM8 8h8M8 11h5M12 15v5l-2.5-1.6L7 20v-5" />
+        {%- elif name == 'notifications' -%}
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+        {%- elif name == 'guide' -%}
+          <path d="M4 5.5c2.7-1.2 5.3-1.2 8 0v14c-2.7-1.2-5.3-1.2-8 0zM12 5.5c2.7-1.2 5.3-1.2 8 0v14c-2.7-1.2-5.3-1.2-8 0" />
+        {%- elif name == 'logout' -%}
+          <path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13A1.5 1.5 0 0 1 18.5 20H14M10 16l-4-4 4-4M6 12h10" />
+        {%- endif -%}
+      </svg>
+    </span>
+  {%- endmacro %}
   <div class="app-shell">
     {% if current_user.is_authenticated %}
     <aside class="sidebar" id="app-sidebar" aria-label="{{ t('nav_section') }}">
@@ -21,50 +56,70 @@
       <nav class="sidebar-nav" aria-label="{{ t('nav_section') }}">
         {% if current_user.is_admin %}
           <p class="sidebar-caption">{{ t('nav_management') }}</p>
+
+          {# Beranda & kegiatan #}
+          <p class="sidebar-section">{{ t('nav_group_overview') }}</p>
+          <a class="sidebar-link" href="{{ url_for('home.index') }}" aria-current="{{ 'page' if endpoint == 'home.index' else 'false' }}">
+            {{ side_icon('home', 'blue') }}{{ t('nav_home') }}
+          </a>
           <a class="sidebar-link" href="{{ url_for('master.events') }}" aria-current="{{ 'page' if is_events_page else 'false' }}">
-            {{ t('nav_events') }}
+            {{ side_icon('events', 'indigo') }}{{ t('nav_events') }}
           </a>
-          <details class="sidebar-group" {{ 'open' if request.endpoint and (request.endpoint.startswith('master.categories') or request.endpoint.startswith('master.speaker')) }}>
-            <summary>{{ t('nav_master_data') }}</summary>
-            <div class="sidebar-subnav">
-              <a href="{{ url_for('master.categories') }}" aria-current="{{ 'page' if request.endpoint == 'master.categories' else 'false' }}">{{ t('nav_categories') }}</a>
-              <a href="{{ url_for('master.speaker_list') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('master.speaker') else 'false' }}">{{ t('nav_speakers') }}</a>
-            </div>
-          </details>
+
+          {# Data master #}
+          <p class="sidebar-section">{{ t('nav_master_data') }}</p>
+          <a class="sidebar-link" href="{{ url_for('master.categories') }}" aria-current="{{ 'page' if request.endpoint == 'master.categories' else 'false' }}">
+            {{ side_icon('categories', 'teal') }}{{ t('nav_categories') }}
+          </a>
+          <a class="sidebar-link" href="{{ url_for('master.speaker_list') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('master.speaker') else 'false' }}">
+            {{ side_icon('speakers', 'violet') }}{{ t('nav_speakers') }}
+          </a>
           <a class="sidebar-link" href="{{ url_for('participants.participants') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('participants.participant') else 'false' }}">
-            {{ t('nav_participants') }}
+            {{ side_icon('participants', 'green') }}{{ t('nav_participants') }}
           </a>
+
+          {# Pendaftaran & kehadiran #}
+          <p class="sidebar-section">{{ t('nav_group_operations') }}</p>
           <a class="sidebar-link" href="{{ url_for('participants.registrations') }}" aria-current="{{ 'page' if request.endpoint == 'participants.registrations' else 'false' }}">
-            {{ t('nav_registrations') }}
+            {{ side_icon('registrations', 'cyan') }}{{ t('nav_registrations') }}
           </a>
           <a class="sidebar-link" href="{{ url_for('attendance.index') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('attendance.') else 'false' }}">
-            {{ 'Attendance' if lang == 'en' else 'Kehadiran' }}
+            {{ side_icon('attendance', 'amber') }}{{ t('attendance_title') }}
           </a>
           <a class="sidebar-link" href="{{ url_for('payments.payment_list') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('payments.') else 'false' }}">
-            {{ t('nav_payments') }}
+            {{ side_icon('payments', 'emerald') }}{{ t('nav_payments') }}
           </a>
         {% else %}
           <p class="sidebar-caption">{{ t('nav_account') }}</p>
+
+          <p class="sidebar-section">{{ t('nav_group_overview') }}</p>
+          <a class="sidebar-link" href="{{ url_for('home.index') }}" aria-current="{{ 'page' if endpoint == 'home.index' else 'false' }}">
+            {{ side_icon('home', 'blue') }}{{ t('nav_home') }}
+          </a>
           <a class="sidebar-link" href="{{ url_for('master.events') }}" aria-current="{{ 'page' if is_events_page else 'false' }}">
-            {{ t('nav_events') }}
+            {{ side_icon('events', 'indigo') }}{{ t('nav_events') }}
           </a>
           <a class="sidebar-link" href="{{ url_for('participants.mine') }}" aria-current="{{ 'page' if request.endpoint == 'participants.mine' else 'false' }}">
-            {{ t('nav_my_registrations') }}
+            {{ side_icon('my_registrations', 'green') }}{{ t('nav_my_registrations') }}
           </a>
+
+          <p class="sidebar-section">{{ t('nav_group_history') }}</p>
           <a class="sidebar-link" href="{{ url_for('participants.history') }}" aria-current="{{ 'page' if request.endpoint == 'participants.history' else 'false' }}">
-            {{ t('nav_history') }}
+            {{ side_icon('history', 'amber') }}{{ t('nav_history') }}
           </a>
           <a class="sidebar-link" href="{{ url_for('home.certificates') }}" aria-current="{{ 'page' if request.endpoint == 'home.certificates' else 'false' }}">
-            {{ t('nav_certificates') }}
+            {{ side_icon('certificates', 'emerald') }}{{ t('nav_certificates') }}
           </a>
         {% endif %}
+
+        <p class="sidebar-section">{{ t('nav_group_inbox') }}</p>
         <a class="sidebar-link" href="{{ url_for('notifications.index') }}" aria-current="{{ 'page' if request.endpoint and request.endpoint.startswith('notifications.') else 'false' }}">
-            {{ t('nav_notifications') }}
+            {{ side_icon('notifications', 'rose') }}{{ t('nav_notifications') }}
             {% if unread_notifications %}<span class="nav-badge" aria-label="{{ t('nav_unread', count=unread_notifications) }}">{{ unread_notifications }}</span>{% endif %}
         </a>
         {% if not current_user.is_admin %}
           <details class="sidebar-group sidebar-guide">
-            <summary>{{ t('nav_guide') }}</summary>
+            <summary><span class="sidebar-summary-label">{{ side_icon('guide', 'slate') }}{{ t('nav_guide') }}</span></summary>
             <ol>
               <li>{{ t('guide_choose') }} <a href="{{ url_for('master.events') }}">{{ t('nav_events') }}</a>.</li>
               <li>{{ t('guide_verify') }}</li>
@@ -78,7 +133,7 @@
 
       {% if current_user.is_authenticated %}
       <div class="sidebar-footer">
-        <a class="sidebar-logout" href="{{ url_for('auth.logout') }}">{{ t('nav_logout') }}</a>
+        <a class="sidebar-logout" href="{{ url_for('auth.logout') }}">{{ side_icon('logout', 'red') }}{{ t('nav_logout') }}</a>
       </div>
       {% endif %}
     </aside>
@@ -121,14 +176,15 @@
               {% if unread_notifications %}<span class="notification-dot" aria-hidden="true"></span>{% endif %}
             </summary>
             <div class="notification-popover" role="dialog" aria-label="{{ t('nav_notifications') }}">
-              <strong>{{ t('nav_notifications') }}</strong>
+              <strong class="notification-popover__title">{{ t('nav_notifications') }}{% if unread_notifications %} <span class="notification-popover__count">{{ t('nav_unread', count=unread_notifications) }}</span>{% endif %}</strong>
               {% if recent_notifications %}
                 {% for item in recent_notifications %}
-                <article class="notification-preview">
-                  <strong>{{ item.display_title }}</strong>
+                {% set state = 'is-read' if item.dibaca else 'is-unread' %}
+                {% if item.target_url %}<a class="notification-preview notification-preview--link {{ state }}" href="{{ url_for('notifications.open_notification', notification_id=item._id) }}">{% else %}<div class="notification-preview {{ state }}">{% endif %}
+                  <strong>{% if not item.dibaca %}<span class="notification-unread-dot" aria-hidden="true"></span>{% endif %}{{ item.display_title }}{% if item.dibaca %} <span class="notification-state">{{ t('Sudah dibaca') }}</span>{% endif %}</strong>
                   <p>{{ item.display_message }}</p>
                   <small>{{ item.tanggal.strftime('%Y-%m-%d %H:%M') }}</small>
-                </article>
+                {% if item.target_url %}</a>{% else %}</div>{% endif %}
                 {% endfor %}
               {% else %}
                 <p class="notification-empty">{{ t('Belum ada notifikasi.') }}</p>
@@ -223,6 +279,30 @@
         }
       });
     })();
+  </script>
+  <script>
+    // Minimalis 3 item, tombol untuk menampilkan seluruh daftar di halaman itu.
+    document.querySelectorAll('[data-collapse-list]').forEach(function (list) {
+      var preview = parseInt(list.getAttribute('data-preview') || '3', 10);
+      var items = Array.prototype.slice.call(list.querySelectorAll('[data-collapse-item]'));
+      var toggle = list.parentNode.querySelector('[data-collapse-toggle]');
+      if (items.length <= preview) {
+        return;
+      }
+      list.classList.add('is-collapsed');
+      if (toggle) {
+        toggle.hidden = false;
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.textContent = toggle.textContent.trim();
+        toggle.addEventListener('click', function () {
+          var expanded = list.classList.toggle('is-collapsed') === false;
+          toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          toggle.textContent = expanded
+            ? toggle.getAttribute('data-label-less')
+            : toggle.getAttribute('data-label-more');
+        });
+      }
+    });
   </script>
 </body>
 </html>

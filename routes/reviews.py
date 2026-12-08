@@ -25,13 +25,19 @@ def submit(event_id):
     if not col("registrations").find_one({"event_id": event["_id"], "user_id": ObjectId(current_user.id),
                                            "status": "diterima"}):
         abort(403)
+    tujuan = redirect(url_for("master.event_detail", event_id=event_id))
     try:
         rating = int(request.form.get("rating", ""))
     except ValueError:
-        abort(400)
+        flash(_t("msg_rating_invalid"), "error")
+        return tujuan
     comment = request.form.get("komentar", "").strip()
-    if not 1 <= rating <= 5 or len(comment) > 1000:
-        abort(400)
+    if not 1 <= rating <= 5:
+        flash(_t("msg_rating_invalid"), "error")
+        return tujuan
+    if len(comment) > 1000:
+        flash(_t("msg_comment_too_long"), "error")
+        return tujuan
     col("reviews").update_one({"event_id": event["_id"], "user_id": ObjectId(current_user.id)},
                                {"$set": {"rating": rating, "komentar": comment, "tanggal": datetime.now()}},
                                upsert=True)

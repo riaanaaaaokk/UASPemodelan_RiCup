@@ -1,0 +1,45 @@
+# Aturan format akhir baris (line ending) agar konsisten di semua komputer.
+# Tanpa file ini, Git di Windows (core.autocrlf=true) menyimpan CRLF sementara
+# Git di Linux/Mac menyimpan LF, sehingga satu file bisa terlihat berubah
+# seluruhnya padahal hanya akhir barisnya berbeda.
+#
+# Semua file teks disimpan LF di repositori, apa pun sistem operasinya.
+
+* text=auto eol=lf
+
+# Kode & konfigurasi
+*.py    text eol=lf
+*.html  text eol=lf
+*.css   text eol=lf
+*.js    text eol=lf
+*.md    text eol=lf
+*.txt   text eol=lf
+*.json  text eol=lf
+*.cfg   text eol=lf
+*.ini   text eol=lf
+.gitignore   text eol=lf
+.gitattributes text eol=lf
+.env.example text eol=lf
+
+# Skrip shell harus LF, kalau CRLF skrip gagal dijalankan
+*.sh    text eol=lf
+
+# File batch Windows wajib CRLF
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+
+# Berkas biner: jangan pernah diubah isinya oleh Git
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.ico   binary
+*.pdf   binary
+*.xlsx  binary
+*.docx  binary
+*.zip   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.otf   binary

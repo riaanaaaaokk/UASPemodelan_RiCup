@@ -1,7 +1,7 @@
 from datetime import date
 
 from bson import ObjectId
-from flask import Blueprint, abort, render_template
+from flask import Blueprint, abort, render_template, request
 from flask_login import current_user, login_required
 
 from db import col
@@ -9,6 +9,8 @@ from routes.reports import admin_overview
 
 bp = Blueprint("home", __name__)
 CERT_PREVIEW_LIMIT = 2
+JOURNEY_PREVIEW_LIMIT = 3
+CERT_PER_PAGE = 8
 
 
 def _steps(reg, ev, pay, paper, cert, today):
@@ -137,6 +139,41 @@ def _upcoming(today, user_id=None):
     return upcoming
 
 
+def _page_number(args, key):
+    try:
+        value = int(args.get(key, "1"))
+    except (TypeError, ValueError):
+        abort(400)
+    if value < 1:
+        abort(400)
+    return value
+
+
+HOME_PAGE_SIZE = 10
+
+
+def _paginate_home(args, tindakan, rows):
+    """Paging terpisah untuk panel 'Perlu tindakan' dan 'Status kegiatan' (10 per halaman)."""
+    aksi_page = _page_number(args, "aksi_page")
+    status_page = _page_number(args, "status_page")
+    aksi_pages = max(1, (len(tindakan) + HOME_PAGE_SIZE - 1) // HOME_PAGE_SIZE)
+    status_pages = max(1, (len(rows) + HOME_PAGE_SIZE - 1) // HOME_PAGE_SIZE)
+    if aksi_page > aksi_pages or status_page > status_pages:
+        abort(404)
+    aksi_start = (aksi_page - 1) * HOME_PAGE_SIZE
+    status_start = (status_page - 1) * HOME_PAGE_SIZE
+    return {
+        "tindakan_page": tindakan[aksi_start:aksi_start + HOME_PAGE_SIZE],
+        "tindakan_page_no": aksi_page,
+        "tindakan_pages": aksi_pages,
+        "tindakan_total": len(tindakan),
+        "rows_page": rows[status_start:status_start + HOME_PAGE_SIZE],
+        "rows_page_no": status_page,
+        "rows_pages": status_pages,
+        "rows_total": len(rows),
+    }
+
+
 @bp.route("/")
 def index():
     today = date.today().isoformat()
@@ -152,12 +189,24 @@ def index():
                           "diterima": statuses["diterima"], "ditolak": statuses["ditolak"]}
         context["tindakan"] = [r for r in overview["rows"] if r["menunggu"]]
         context["pembayaran_pending"] = col("payments").count_documents({"status": "menunggu"})
+        context.update(_paginate_home(request.args, context["tindakan"], overview["rows"]))
     elif current_user.is_authenticated:
         registrations = list(col("registrations").find({"user_id": ObjectId(current_user.id)}).sort("tanggal_daftar", -1))
-        context["journey"] = _journey(registrations, today)
+        all_journey = _journey(registrations, today)
+        # Progres hanya untuk kegiatan yang belum selesai dilaksanakan.
+        # Kegiatan yang sudah lewat/sertifikat terbit pindah ke Riwayat & Sertifikat.
+        journey = [j for j in all_journey
+                   if not j["completed"] and str(j["event"].get("tanggal", "")) >= today]
+        context["journey"] = journey
+        # Kegiatan yang perlu ditindaklanjuti tampil lebih dulu, sisanya di balik tombol.
+        context["journey_perlu_aksi"] = [j for j in journey if j["perlu_aksi"]]
+        context["journey_total"] = len(journey)
+        context["journey_limit"] = JOURNEY_PREVIEW_LIMIT
+        context["journey_sisa"] = max(0, len(journey) - JOURNEY_PREVIEW_LIMIT)
         context["registered_ids"] = {r["event_id"] for r in registrations}
         context["ada_aksi_tertunda"] = any(j["perlu_aksi"] for j in context["journey"])
-        certificates = [j for j in context["journey"] if j["cert"]]
+        certificates = [j for j in all_journey if j["cert"]]
+        certificates.sort(key=lambda j: str(j["event"].get("tanggal", "")), reverse=True)
         context["certificates_total"] = len(certificates)
         context["certificates"] = certificates[:CERT_PREVIEW_LIMIT]
     return render_template("home.html", **context)
@@ -176,4 +225,14 @@ def certificates():
     items = [{"event": events[r["event_id"]], "cert": certs[r["_id"]]}
              for r in registrations if r["_id"] in certs and r["event_id"] in events]
     items.sort(key=lambda i: i["event"]["tanggal"], reverse=True)
-    return render_template("participants/certificates.html", items=items)
+    try:
+        page = int(request.args.get("page", "1"))
+    except ValueError:
+        abort(400)
+    pages = max(1, (len(items) + CERT_PER_PAGE - 1) // CERT_PER_PAGE)
+    if page < 1 or page > pages:
+        page = 1
+    start = (page - 1) * CERT_PER_PAGE
+    return render_template("participants/certificates.html",
+                           items=items[start:start + CERT_PER_PAGE],
+                           page=page, pages=pages, total=len(items))

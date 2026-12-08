@@ -218,14 +218,16 @@ class ReportRouteTests(unittest.TestCase):
              "jenis": "seminar", "biaya": 0},
             {"_id": certified_event_id, "judul": "Seminar Bersertifikat", "tanggal": tomorrow,
              "jenis": "seminar", "biaya": 0},
+            {"_id": ObjectId(), "judul": "Makalah Hari Ini", "tanggal": date.today().isoformat(),
+             "jenis": "konferensi", "biaya": 0},
         ])
         self.collections["registrations"] = Collection([
             {"_id": past_registration_id, "event_id": past_event_id, "user_id": self.user_id,
              "status": "diterima", "tanggal_daftar": "2026-12-01"},
             {"_id": current_registration_id, "event_id": current_event_id, "user_id": self.user_id,
              "status": "diterima", "tanggal_daftar": "2026-12-02"},
-            {"_id": certified_registration_id, "event_id": certified_event_id, "user_id": self.user_id,
-             "status": "diterima", "tanggal_daftar": "2026-12-03"},
+            {"_id": ObjectId(), "event_id": self.collections["events"].records[-1]["_id"], "user_id": self.user_id,
+             "status": "diterima", "tanggal_daftar": "2026-12-04"},
         ])
         self.collections["certificates"] = Collection([
             {"registration_id": certified_registration_id},
@@ -242,6 +244,8 @@ class ReportRouteTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Seminar Mendatang", response.data)
+        self.assertIn(b"Makalah Hari Ini", response.data)
+        self.assertIn(b'action="/registrations/' + str(self.collections["registrations"].records[-1]["_id"]).encode() + b'/paper"', response.data)
         self.assertNotIn(b"Seminar Lama", response.data)
         self.assertNotIn(b"Seminar Bersertifikat", response.data)
         self.assertNotIn(b'class="primary-nav"', response.data)

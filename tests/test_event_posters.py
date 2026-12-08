@@ -11,7 +11,6 @@ from flask import request
 from PIL import Image
 import app as app_module
 import routes.master as master
-from werkzeug.exceptions import BadRequest
 
 
 class EventPosterTests(unittest.TestCase):
@@ -50,9 +49,10 @@ class EventPosterTests(unittest.TestCase):
             content_type="multipart/form-data",
         ):
             try:
-                with self.assertRaises(BadRequest) as error:
+                # Poster tidak valid ditolak dengan pesan di form, bukan halaman error 400.
+                with self.assertRaises(master.PosterTidakValid) as error:
                     master.event_poster_from_form()
-                self.assertEqual(error.exception.code, 400)
+                self.assertIn("poster", str(error.exception).lower())
             finally:
                 for uploaded in request.files.values():
                     uploaded.close()
@@ -66,9 +66,9 @@ class EventPosterTests(unittest.TestCase):
                 content_type="multipart/form-data",
             ):
                 try:
-                    with self.assertRaises(BadRequest) as error:
+                    with self.assertRaises(master.PosterTidakValid) as error:
                         master.event_poster_from_form()
-                    self.assertEqual(error.exception.code, 400)
+                    self.assertIn("5 MB", str(error.exception))
                 finally:
                     for uploaded in request.files.values():
                         uploaded.close()

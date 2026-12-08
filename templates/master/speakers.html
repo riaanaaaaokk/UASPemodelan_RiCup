@@ -4,9 +4,7 @@
 <table><thead><tr><th>{{ t('Nama') }}</th><th>{{ t('Institusi') }}</th><th>{{ t('Jabatan') }}</th><th>{{ t('Tindakan') }}</th></tr></thead><tbody>
 {% for item in items %}<tr><td>{{ item.nama }}</td><td>{{ item.institusi }}</td><td>{{ item.jabatan }}</td><td><a href="{{ url_for('master.speaker_edit', speaker_id=item._id) }}">{{ t('Ubah') }}</a><form method="post" action="{{ url_for('master.speaker_delete', speaker_id=item._id) }}" onsubmit="return confirm({{ t('Hapus narasumber?')|tojson }})"><button>{{ t('Hapus') }}</button></form></td></tr>{% else %}<tr><td colspan="4">{{ t('Belum ada narasumber.') }}</td></tr>{% endfor %}
 </tbody></table>
-{% if pages > 1 %}<nav class="pagination" aria-label="{{ t('Halaman') }} {{ t('nav_speakers') }}">
-{% if page > 1 %}<a href="{{ url_for('master.speaker_list', page=page-1) }}">{{ t('← Sebelumnya') }}</a>{% endif %}
-<span>{{ t('pagination', page=page, pages=pages) }}</span>
-{% if page < pages %}<a href="{{ url_for('master.speaker_list', page=page+1) }}">{{ t('Berikutnya →') }}</a>{% endif %}
-</nav>{% endif %}
+{% with endpoint='master.speaker_list', label=t('Halaman') ~ ' ' ~ t('nav_speakers') %}
+{% include '_pagination.html' %}
+{% endwith %}
 {% endblock %}

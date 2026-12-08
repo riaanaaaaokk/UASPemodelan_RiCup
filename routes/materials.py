@@ -39,16 +39,30 @@ def index(event_id):
 @admin
 def upload(event_id):
     event = required_record("events", event_id)
-    speaker_id = oid(request.form.get("speaker_id", ""))
-    if not col("event_speakers").find_one({"event_id": event["_id"], "speaker_id": speaker_id}):
-        abort(400)
+    tujuan = redirect(url_for("materials.index", event_id=event_id))
+    speaker_value = request.form.get("speaker_id", "").strip()
+    speaker_id = oid(speaker_value) if speaker_value else None
+    if not speaker_id or not col("event_speakers").find_one({"event_id": event["_id"], "speaker_id": speaker_id}):
+        flash(_t("msg_material_speaker_required"), "error")
+        return tujuan
     title = request.form.get("judul", "").strip()
     uploaded = request.files.get("materi")
-    if not title or not uploaded or not uploaded.filename.lower().endswith(".pdf"):
-        abort(400)
+    if not title:
+        flash(_t("msg_title_required"), "error")
+        return tujuan
+    if not uploaded or not uploaded.filename:
+        flash(_t("msg_upload_required"), "error")
+        return tujuan
+    if not uploaded.filename.lower().endswith(".pdf"):
+        flash(_t("msg_upload_format"), "error")
+        return tujuan
     content = uploaded.stream.read(MAX_MATERIAL + 1)
-    if len(content) > MAX_MATERIAL or not content.startswith(b"%PDF"):
-        abort(400)
+    if len(content) > MAX_MATERIAL:
+        flash(_t("msg_upload_too_large"), "error")
+        return tujuan
+    if not content.startswith(b"%PDF"):
+        flash(_t("msg_upload_unreadable"), "error")
+        return tujuan
     old = col("materials").find_one({"event_id": event["_id"], "speaker_id": speaker_id})
     file_id = files.put(content, content_type="application/pdf")
     col("materials").replace_one({"event_id": event["_id"], "speaker_id": speaker_id}, {

@@ -8,9 +8,23 @@ from db import col
 from i18n import display_label, get_lang, translate
 from models.user import get_user_by_id
 from routes import auth, home, master, participants, payments, documents, notifications, reviews, reports, materials, attendance
-from routes.notifications import localize_notification
+from routes.notifications import attach_targets, localize_notification
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Versi aset dari mtime berkas frontend (CSS + template), agar browser memuat
+# tampilan terbaru setelah diubah tanpa perlu hard refresh.
+CSS_PATH = os.path.join(BASE_DIR, "static", "css", "style.css")
+_TEMPLATE_DIR = os.path.join(BASE_DIR, "templates")
+
+def _asset_version():
+    newest = 0.0
+    for path in (CSS_PATH, os.path.join(_TEMPLATE_DIR, "base.html")):
+        if os.path.exists(path):
+            newest = max(newest, os.path.getmtime(path))
+    return str(int(newest)) if newest else "1"
+
+ASSET_VERSION = _asset_version()
 
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
@@ -43,20 +57,30 @@ def create_app():
             user_notifications = col("notifications").find(
                 {"user_id": ObjectId(current_user.id)}
             ).sort("tanggal", -1).limit(5)
-            recent_notifications = [
+            recent_notifications = attach_targets([
                 localize_notification(item, lang) for item in user_notifications
-            ]
+            ], current_user.is_admin)
         unread_notifications = 0 if getattr(g, "rendering_http_error", False) else (
             col("notifications").count_documents({"user_id": ObjectId(current_user.id), "dibaca": False})
             if current_user.is_authenticated else 0
         )
         return {
             "lang": lang,
+            "asset_version": ASSET_VERSION,
             "t": lambda key, **kw: translate(key, lang, **kw),
             "display_label": lambda value: display_label(value, lang),
             "unread_notifications": unread_notifications,
             "recent_notifications": recent_notifications,
         }
+
+    @app.template_filter("waktu")
+    def format_waktu(value, fmt="%Y-%m-%d %H:%M"):
+        """Format datetime dengan aman (tahan nilai None/string)."""
+        if not value:
+            return "-"
+        if hasattr(value, "strftime"):
+            return value.strftime(fmt)
+        return str(value)
 
     @app.errorhandler(400)
     @app.errorhandler(403)

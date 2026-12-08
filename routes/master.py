@@ -26,6 +26,10 @@ MAX_EVENT_POSTER = 5 * 1024 * 1024
 EVENT_IMAGE_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
 
 
+class PosterTidakValid(Exception):
+    """Poster yang diunggah tidak memenuhi syarat; pesannya ditampilkan di form."""
+
+
 def _t(key, **kwargs):
     return translate(key, get_lang(session), **kwargs)
 
@@ -48,6 +52,39 @@ def admin(view):
     return login_required(role_required("admin")(view))
 
 
+JENIS_KATEGORI_FALLBACK = "lainnya"
+
+
+def category_group(nama):
+    """Petakan nama kategori bebas menjadi jenis kegiatan terkait (kata kunci)."""
+    low = (nama or "").lower()
+    if "seminar" in low:
+        return "seminar"
+    if "konferensi" in low or "conference" in low:
+        return "konferensi"
+    if "workshop" in low or "lokakarya" in low or "pelatihan" in low:
+        return "workshop"
+    if "webinar" in low:
+        return "webinar"
+    return JENIS_KATEGORI_FALLBACK
+
+
+def categories_payload():
+    """Kategori yang boleh dipilih untuk tiap jenis kegiatan.
+
+    Jenis menampilkan kategorinya sendiri ditambah kategori 'lainnya' agar
+    tidak ada data kategori yang tidak bisa dipakai sama sekali.
+    """
+    allowed = {}
+    for cat in col("categories").find().sort("nama", 1):
+        group = category_group(cat.get("nama"))
+        target = group if group in ("seminar", "workshop", "webinar", "konferensi") else JENIS_KATEGORI_FALLBACK
+        allowed.setdefault(target, []).append(str(cat["_id"]))
+    shared = allowed.get(JENIS_KATEGORI_FALLBACK, [])
+    return {jenis: allowed.get(jenis, []) + shared
+            for jenis in ("seminar", "workshop", "webinar", "konferensi")}
+
+
 def positive_cost(value):
     try:
         cost = int(value)
@@ -56,6 +93,28 @@ def positive_cost(value):
         return cost
     except ValueError:
         return None
+
+
+def validasi_gagal(pesan):
+    """Tampilkan pesan di halaman form, bukan halaman error 400."""
+    flash(pesan, "error")
+    return None
+
+
+def _cek_sesi(title, start, end, event):
+    """Kembalikan pesan kesalahan sesi rundown, atau None bila valid."""
+    if not title:
+        return _t("msg_title_required")
+    try:
+        datetime.strptime(start, "%H:%M")
+        datetime.strptime(end, "%H:%M")
+    except ValueError:
+        return _t("msg_time_invalid")
+    if start >= end:
+        return _t("msg_time_order")
+    if start < event.get("waktu_mulai", "00:00") or end > event.get("waktu_selesai", "23:59"):
+        return _t("msg_session_outside_event", start=event.get("waktu_mulai", ""), end=event.get("waktu_selesai", ""))
+    return None
 
 
 @bp.get("/admin/categories")
@@ -69,7 +128,8 @@ def categories():
 def category_add():
     name = request.form.get("nama", "").strip()
     if not name:
-        abort(400)
+        flash(_t("msg_name_required"), "error")
+        return redirect(url_for("master.categories"))
     try:
         col("categories").insert_one({"nama": name})
     except DuplicateKeyError:
@@ -83,7 +143,8 @@ def category_edit(category_id):
     item = required_record("categories", category_id)
     name = request.form.get("nama", "").strip()
     if not name:
-        abort(400)
+        flash(_t("msg_name_required"), "error")
+        return redirect(url_for("master.categories"))
     try:
         col("categories").update_one({"_id": item["_id"]}, {"$set": {"nama": name}})
     except DuplicateKeyError:
@@ -138,9 +199,11 @@ def events():
     total = col("events").count_documents(criteria)
     size = 10
     items = list(col("events").find(criteria).sort([("tanggal", 1), ("_id", 1)]).skip((page - 1) * size).limit(size))
-    names = {c["_id"]: c["nama"] for c in col("categories").find()}
+    categories = {c["_id"]: c["nama"] for c in col("categories").find()}
     for item in items:
-        item["kategori_nama"] = names.get(item.get("kategori_id"), "-")
+        item["kategori_nama"] = categories.get(item.get("kategori_id"), "-")
+        item["jumlah_pendaftar"] = col("registrations").count_documents({"event_id": item["_id"]})
+        item["kapasitas_terpenuhi"] = item.get("kuota", 0) > 0 and item["jumlah_pendaftar"] >= item["kuota"]
     filters = {key: value for key, value in (("judul", title), ("kategori", category_id),
                ("dari", date_start), ("sampai", date_end), ("narasumber", speaker)) if value}
     return render_template("master/events.html", items=items, filters=filters,
@@ -151,8 +214,14 @@ def events():
 @bp.route("/admin/events/new", methods=["GET", "POST"])
 @admin
 def event_add():
+    isian = None
     if request.method == "POST":
-        data = event_form()
+        isian = _isian_form_kegiatan()
+        try:
+            data = event_form()
+        except PosterTidakValid as error:
+            flash(str(error), "error")
+            data = None
         if data is not None:
             data["created_by"] = oid(current_user.id)
             data["created_at"] = datetime.now()
@@ -162,33 +231,76 @@ def event_add():
                 delete_event_poster(data.get("poster"))
                 raise
             return redirect(url_for("master.event_detail", event_id=result.inserted_id))
-    return render_template("master/event_form.html", item=None, categories=col("categories").find())
+    return render_template("master/event_form.html", item=isian or None,
+                           categories=col("categories").find().sort("nama", 1),
+                           kategori_grup=categories_payload())
+
+
+def _isian_form_kegiatan():
+    """Salin isian form agar tidak hilang saat validasi gagal."""
+    form = request.form
+    return {
+        "judul": form.get("judul", "").strip(), "tema": form.get("tema", "").strip(),
+        "deskripsi": form.get("deskripsi", "").strip(), "jenis": form.get("jenis", ""),
+        "kategori_id": oid(form.get("kategori_id")) if form.get("kategori_id") else None,
+        "tanggal": form.get("tanggal", "").strip(), "waktu_mulai": form.get("waktu_mulai", "").strip(),
+        "waktu_selesai": form.get("waktu_selesai", "").strip(),
+        "lokasi": form.get("lokasi", "").strip(), "biaya": form.get("biaya", "").strip(),
+        "kuota": form.get("kuota", "").strip(), "batas_bayar": form.get("batas_bayar", "").strip(),
+    }
 
 
 def event_form(previous=None):
+    """Validasi form kegiatan. Kembalikan dict data, atau None bila ada isian salah."""
     form = request.form
-    category = required_record("categories", form.get("kategori_id"))
-    cost = positive_cost(form.get("biaya", "0"))
     title = form.get("judul", "").strip()
-    date = form.get("tanggal", "")
-    start = form.get("waktu_mulai", "")
-    end = form.get("waktu_selesai", "")
+    date = form.get("tanggal", "").strip()
+    start = form.get("waktu_mulai", "").strip()
+    end = form.get("waktu_selesai", "").strip()
     kind = form.get("jenis", "")
+
+    if not title:
+        return validasi_gagal(_t("msg_title_required"))
+    if kind not in ("seminar", "workshop", "webinar", "konferensi"):
+        return validasi_gagal(_t("msg_kind_invalid"))
+
+    category = col("categories").find_one({"_id": oid(form.get("kategori_id"))}) if form.get("kategori_id") else None
+    if not category:
+        return validasi_gagal(_t("msg_category_required"))
+    if category_group(category.get("nama")) not in (kind, JENIS_KATEGORI_FALLBACK):
+        return validasi_gagal(_t("msg_kategori_invalid"))
+
+    if not date:
+        return validasi_gagal(_t("msg_date_required"))
     try:
         datetime.strptime(date, "%Y-%m-%d")
+    except ValueError:
+        return validasi_gagal(_t("msg_date_invalid"))
+
+    if not start or not end:
+        return validasi_gagal(_t("msg_time_required"))
+    try:
         datetime.strptime(start, "%H:%M")
         datetime.strptime(end, "%H:%M")
     except ValueError:
-        abort(400)
+        return validasi_gagal(_t("msg_time_invalid"))
+    if start >= end:
+        return validasi_gagal(_t("msg_time_order"))
+
+    cost = positive_cost(form.get("biaya", "0"))
+    if cost is None:
+        return validasi_gagal(_t("msg_cost_invalid"))
     quota = positive_cost(form.get("kuota", "0") or "0")
+    if quota is None:
+        return validasi_gagal(_t("msg_quota_invalid"))
+
     payment_deadline = form.get("batas_bayar", "").strip()
-    try:
-        if payment_deadline:
+    if payment_deadline:
+        try:
             datetime.strptime(payment_deadline, "%Y-%m-%d")
-    except ValueError:
-        abort(400)
-    if not title or cost is None or quota is None or kind not in ("seminar", "workshop", "webinar", "konferensi") or start >= end:
-        abort(400)
+        except ValueError:
+            return validasi_gagal(_t("msg_date_invalid"))
+
     data = {
         "judul": title, "tema": form.get("tema", "").strip(),
         "deskripsi": form.get("deskripsi", "").strip(), "jenis": kind,
@@ -207,17 +319,17 @@ def event_poster_from_form(previous=None):
         return previous
     content = uploaded.stream.read(MAX_EVENT_POSTER + 1)
     if len(content) > MAX_EVENT_POSTER:
-        abort(400)
+        raise PosterTidakValid(_t("msg_poster_too_large"))
     try:
         image = Image.open(BytesIO(content))
         image_format = image.format
         if image_format not in EVENT_IMAGE_FORMATS or image.width * image.height > 20_000_000:
-            abort(400)
+            raise PosterTidakValid(_t("msg_poster_invalid"))
         image.verify()
         image = Image.open(BytesIO(content))
         image.load()
     except (Image.DecompressionBombError, UnidentifiedImageError, OSError, ValueError):
-        abort(400)
+        raise PosterTidakValid(_t("msg_poster_invalid"))
 
     EVENT_POSTER_DIR.mkdir(parents=True, exist_ok=True)
     filename = uuid4().hex + EVENT_IMAGE_FORMATS[image_format]
@@ -248,28 +360,50 @@ def event_detail(event_id):
     reviewers = {user["_id"]: user for user in col("users").find({"_id": {"$in": [r["user_id"] for r in reviews]}}, {"nama": 1})}
     can_review = current_user.is_authenticated and not current_user.is_admin and bool(col("registrations").find_one(
         {"event_id": event["_id"], "user_id": ObjectId(current_user.id), "status": "diterima"}))
+    already_registered = current_user.is_authenticated and bool(col("registrations").find_one(
+        {"event_id": event["_id"], "user_id": ObjectId(current_user.id)}))
+    event["jumlah_pendaftar"] = col("registrations").count_documents({"event_id": event["_id"]})
+    today = datetime.now().strftime("%Y-%m-%d")
+    can_register = (
+        current_user.is_authenticated and not current_user.is_admin
+        and not already_registered
+        and event["tanggal"] >= today
+        and not (event.get("kuota", 0) > 0
+                 and col("registrations").count_documents({"event_id": event["_id"]}) >= event["kuota"])
+    )
     return render_template("master/event_detail.html", event=event,
                            category=category, links=links, speakers=speakers,
-                           sessions=sessions, rundown=rundown_view(sessions), committee=committee, reviews=reviews, reviewers=reviewers,
-                           can_review=can_review, average=(sum(r["rating"] for r in reviews) / len(reviews) if reviews else None))
+                           sessions=sessions, rundown=rundown_view(sessions, speakers), committee=committee, reviews=reviews, reviewers=reviewers,
+                           can_review=can_review, can_register=can_register, already_registered=already_registered, today=today,
+                           average=(sum(r["rating"] for r in reviews) / len(reviews) if reviews else None))
 
 
 @bp.route("/admin/events/<event_id>/edit", methods=["GET", "POST"])
 @admin
 def event_edit(event_id):
     item = required_record("events", event_id)
+    isian = None
     if request.method == "POST":
-        data = event_form(item)
+        isian = _isian_form_kegiatan()
+        isian["poster"] = item.get("poster")
         try:
-            col("events").update_one({"_id": item["_id"]}, {"$set": data})
-        except PyMongoError:
+            data = event_form(item)
+        except PosterTidakValid as error:
+            flash(str(error), "error")
+            data = None
+        if data is not None:
+            try:
+                col("events").update_one({"_id": item["_id"]}, {"$set": data})
+            except PyMongoError:
+                if data.get("poster") != item.get("poster"):
+                    delete_event_poster(data.get("poster"))
+                raise
             if data.get("poster") != item.get("poster"):
-                delete_event_poster(data.get("poster"))
-            raise
-        if data.get("poster") != item.get("poster"):
-            delete_event_poster(item.get("poster"))
-        return redirect(url_for("master.event_detail", event_id=event_id))
-    return render_template("master/event_form.html", item=item, categories=col("categories").find())
+                delete_event_poster(item.get("poster"))
+            return redirect(url_for("master.event_detail", event_id=event_id))
+    return render_template("master/event_form.html", item=isian or item,
+                           categories=col("categories").find().sort("nama", 1),
+                           kategori_grup=categories_payload())
 
 
 @bp.post("/admin/events/<event_id>/delete")
@@ -277,14 +411,41 @@ def event_edit(event_id):
 def event_delete(event_id):
     item = required_record("events", event_id)
     registrations = list(col("registrations").find({"event_id": item["_id"]}))
+    registration_ids = [registration["_id"] for registration in registrations]
     user_ids = {registration["user_id"] for registration in registrations}
     for user_id in user_ids:
         add_notification(user_id, "Kegiatan dibatalkan",
                          f"Kegiatan {item['judul']} dibatalkan.", "event_cancelled", item["_id"])
-    for name in ("event_speakers", "sessions", "committees", "reviews"):
+
+    # Kegiatan dihapus, tetapi riwayat pendaftaran & karya peserta (sertifikat,
+    # makalah) sengaja dipertahankan agar tidak hilang dari akun peserta.
+    # Data operasional kegiatan (pembayaran, kehadiran, materi) dibersihkan.
+    file_ids = []
+    for material in col("materials").find({"event_id": item["_id"]}, {"file_id": 1}):
+        if material.get("file_id"):
+            file_ids.append(material["file_id"])
+    if registration_ids:
+        for doc in col("payments").find({"registration_id": {"$in": registration_ids}}, {"bukti_file_id": 1}):
+            if doc.get("bukti_file_id"):
+                file_ids.append(doc["bukti_file_id"])
+        for name in ("payments", "attendance", "pending_certificates"):
+            col(name).delete_many({"registration_id": {"$in": registration_ids}})
+
+    for name in ("event_speakers", "sessions", "committees", "reviews", "materials"):
         col(name).delete_many({"event_id": item["_id"]})
+    col("notifications").delete_many({"kind": "reminder", "reference_id": item["_id"]})
     col("events").delete_one({"_id": item["_id"]})
     delete_event_poster(item.get("poster"))
+
+    if file_ids:
+        from gridfs import GridFS, NoFile
+        from db import database
+        store = GridFS(database)
+        for file_id in file_ids:
+            try:
+                store.delete(file_id)
+            except NoFile:
+                pass
     return redirect(url_for("master.events"))
 
 
@@ -312,7 +473,7 @@ def photo_from_form(previous=None):
     photo.stream.seek(0)
     ext = ".png" if header.startswith(b"\x89PNG\r\n\x1a\n") else ".jpg" if header.startswith(b"\xff\xd8\xff") else None
     if ext is None or not photo.filename.lower().endswith((".jpg", ".jpeg", ".png")):
-        abort(400)
+        raise PosterTidakValid(_t("msg_upload_format"))
     PHOTO_DIR.mkdir(parents=True, exist_ok=True)
     filename = uuid4().hex + ext
     photo.save(PHOTO_DIR / filename)
@@ -322,7 +483,8 @@ def photo_from_form(previous=None):
 def speaker_form(previous=None):
     name = request.form.get("nama", "").strip()
     if not name:
-        abort(400)
+        flash(_t("msg_name_required"), "error")
+        return None
     return {"nama": name, "foto": photo_from_form(previous),
             "institusi": request.form.get("institusi", "").strip(),
             "jabatan": request.form.get("jabatan", "").strip(),
@@ -332,23 +494,43 @@ def speaker_form(previous=None):
 @bp.route("/admin/speakers/new", methods=["GET", "POST"])
 @admin
 def speaker_add():
+    isian = None
     if request.method == "POST":
-        col("speakers").insert_one(speaker_form())
-        return redirect(url_for("master.speaker_list"))
-    return render_template("master/speaker_form.html", item=None)
+        isian = _isian_form_speaker()
+        try:
+            data = speaker_form()
+        except PosterTidakValid as error:
+            flash(str(error), "error")
+            data = None
+        if data is not None:
+            col("speakers").insert_one(data)
+            return redirect(url_for("master.speaker_list"))
+    return render_template("master/speaker_form.html", item=isian or None)
+
+
+def _isian_form_speaker():
+    return {field: request.form.get(field, "").strip() for field in ("nama", "institusi", "jabatan", "profil")}
 
 
 @bp.route("/admin/speakers/<speaker_id>/edit", methods=["GET", "POST"])
 @admin
 def speaker_edit(speaker_id):
     item = required_record("speakers", speaker_id)
+    isian = None
     if request.method == "POST":
-        data = speaker_form(item.get("foto"))
-        col("speakers").update_one({"_id": item["_id"]}, {"$set": data})
-        if item.get("foto") and data["foto"] != item["foto"]:
-            (PHOTO_DIR / item["foto"]).unlink(missing_ok=True)
-        return redirect(url_for("master.speaker_list"))
-    return render_template("master/speaker_form.html", item=item)
+        isian = _isian_form_speaker()
+        isian["foto"] = item.get("foto")
+        try:
+            data = speaker_form(item.get("foto"))
+        except PosterTidakValid as error:
+            flash(str(error), "error")
+            data = None
+        if data is not None:
+            col("speakers").update_one({"_id": item["_id"]}, {"$set": data})
+            if item.get("foto") and data["foto"] != item["foto"]:
+                (PHOTO_DIR / item["foto"]).unlink(missing_ok=True)
+            return redirect(url_for("master.speaker_list"))
+    return render_template("master/speaker_form.html", item=isian or item)
 
 
 @bp.post("/admin/speakers/<speaker_id>/delete")
@@ -371,7 +553,8 @@ def assign_speaker(event_id):
     person = required_record("speakers", request.form.get("speaker_id"))
     role = request.form.get("peran")
     if role not in ("narasumber", "moderator"):
-        abort(400)
+        flash(_t("msg_role_invalid"), "error")
+        return redirect(url_for("master.event_detail", event_id=event_id))
     col("event_speakers").update_one(
         {"event_id": oid(event_id), "speaker_id": person["_id"], "peran": role},
         {"$setOnInsert": {"event_id": oid(event_id), "speaker_id": person["_id"], "peran": role}}, upsert=True)
@@ -394,13 +577,10 @@ def schedule(event_id):
         start = request.form.get("waktu_mulai", "")
         end = request.form.get("waktu_selesai", "")
         title = request.form.get("judul", "").strip()
-        try:
-            datetime.strptime(start, "%H:%M")
-            datetime.strptime(end, "%H:%M")
-        except ValueError:
-            abort(400)
-        if not title or start >= end or start < event["waktu_mulai"] or end > event["waktu_selesai"]:
-            abort(400)
+        pesan = _cek_sesi(title, start, end, event)
+        if pesan:
+            flash(pesan, "error")
+            return redirect(url_for("master.schedule", event_id=event_id))
         speaker = request.form.get("speaker_id")
         moderator = request.form.get("moderator_id")
         if speaker:
@@ -429,13 +609,10 @@ def session_edit(event_id, session_id):
     start = request.form.get("waktu_mulai", "")
     end = request.form.get("waktu_selesai", "")
     title = request.form.get("judul", "").strip()
-    try:
-        datetime.strptime(start, "%H:%M")
-        datetime.strptime(end, "%H:%M")
-    except ValueError:
-        abort(400)
-    if not title or start >= end or start < event["waktu_mulai"] or end > event["waktu_selesai"]:
-        abort(400)
+    pesan = _cek_sesi(title, start, end, event)
+    if pesan:
+        flash(pesan, "error")
+        return redirect(url_for("master.schedule", event_id=event_id))
     for field in ("speaker_id", "moderator_id"):
         if request.form.get(field):
             required_record("speakers", request.form[field])
@@ -474,9 +651,12 @@ def duration_minutes(start, end):
     return (end_h * 60 + end_m) - (start_h * 60 + start_m)
 
 
-def rundown_view(sessions):
+def rundown_view(sessions, speakers=None):
+    speakers = speakers or {}
     return [{"blok": s.get("blok", ""), "mulai": s["waktu_mulai"], "selesai": s["waktu_selesai"],
-             "durasi": duration_minutes(s["waktu_mulai"], s["waktu_selesai"]), "judul": s["judul"]}
+             "durasi": duration_minutes(s["waktu_mulai"], s["waktu_selesai"]), "judul": s["judul"],
+             "narasumber": speakers.get(s.get("speaker_id"), {}).get("nama", "-"),
+             "moderator": speakers.get(s.get("moderator_id"), {}).get("nama", "-")}
             for s in sessions]
 
 
@@ -563,8 +743,12 @@ def committee_add(event_id):
     required_record("events", event_id)
     name = request.form.get("nama", "").strip()
     role = request.form.get("jabatan", "").strip()
-    if not name or not role:
-        abort(400)
+    if not name:
+        flash(_t("msg_name_required"), "error")
+        return redirect(url_for("master.schedule", event_id=event_id))
+    if not role:
+        flash(_t("msg_role_required"), "error")
+        return redirect(url_for("master.schedule", event_id=event_id))
     col("committees").insert_one({"event_id": oid(event_id), "nama": name, "jabatan": role})
     return redirect(url_for("master.schedule", event_id=event_id))
 

@@ -1,55 +1,104 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ 'Attendance' if lang == 'en' else 'Kehadiran' }}</h1>
-<p>{{ 'Check in participants whose registrations have been accepted.' if lang == 'en' else 'Catat kehadiran peserta yang pendaftarannya telah diterima.' }}</p>
-<div class="table-scroll">
-  <table>
-    <thead>
-      <tr>
-        <th>{{ 'Participant' if lang == 'en' else 'Peserta' }}</th>
-        <th>{{ 'Event' if lang == 'en' else 'Kegiatan' }}</th>
-        <th>{{ 'Attendance status' if lang == 'en' else 'Status kehadiran' }}</th>
-        <th>{{ 'Action' if lang == 'en' else 'Tindakan' }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for item in items %}
-      {% set person = users.get(item.user_id) %}
-      {% set event = events.get(item.event_id) %}
-      {% set check_in = attendance_by_registration.get(item._id) %}
-      <tr>
-        <td>{{ person.nama if person else '-' }}<br>{{ person.email if person else '' }}</td>
-        <td>{{ event.judul if event else '-' }}</td>
-        <td>
-          {% if check_in %}
-            {{ 'Checked in' if lang == 'en' else 'Sudah hadir' }}
-            <br><small>{{ check_in.checked_in_at.strftime('%Y-%m-%d %H:%M UTC') }}</small>
-          {% else %}
-            {{ 'Not checked in' if lang == 'en' else 'Belum check-in' }}
-          {% endif %}
-        </td>
-        <td>
-          {% if not check_in %}
-          <form method="post" action="{{ url_for('attendance.check_in', registration_id=item._id) }}">
-            <input type="hidden" name="page" value="{{ page }}">
-            <button type="submit">{{ 'Check in' if lang == 'en' else 'Catat kehadiran' }}</button>
-          </form>
-          {% else %}
-            —
-          {% endif %}
-        </td>
-      </tr>
-      {% else %}
-      <tr><td colspan="4">{{ 'No accepted registrations.' if lang == 'en' else 'Belum ada pendaftaran yang diterima.' }}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div class="page-heading">
+  <div>
+    <h1>{{ t('attendance_title') }}</h1>
+    <p class="hint">{{ t('attendance_grouped_hint') }}</p>
+  </div>
 </div>
-{% if pages > 1 %}
-<nav class="pagination" aria-label="{{ 'Attendance pages' if lang == 'en' else 'Halaman kehadiran' }}">
-  {% if page > 1 %}<a href="{{ url_for('attendance.index', page=page-1) }}">{{ '← Previous' if lang == 'en' else '← Sebelumnya' }}</a>{% endif %}
-  <span>{{ page }} / {{ pages }}</span>
-  {% if page < pages %}<a href="{{ url_for('attendance.index', page=page+1) }}">{{ 'Next →' if lang == 'en' else 'Berikutnya →' }}</a>{% endif %}
-</nav>
-{% endif %}
+
+{% for group in groups %}
+{% set event = group.event %}
+{% set present = present_by_event.get(event._id, 0) %}
+{% set waiting = group.total - present %}
+<details class="panel-card event-accordion" data-group="{{ event._id }}">
+  <summary class="event-accordion__summary">
+    <span class="event-accordion__chevron" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+    </span>
+    <span class="event-accordion__main">
+      <span class="event-accordion__title">{{ event.judul }}</span>
+      <span class="event-accordion__meta">
+        {{ event.tanggal }} &middot; {{ display_label(event.jenis) }} &middot;
+        {{ t('registrations_total', total=group.total) }}
+      </span>
+    </span>
+    <span class="event-accordion__badges">
+      {% if waiting > 0 %}
+        <span class="badge badge--danger" title="{{ t('attendance_waiting', count=waiting) }}">{{ waiting }}</span>
+      {% else %}
+        <span class="badge badge--ok event-accordion__done">&#10003;</span>
+      {% endif %}
+    </span>
+  </summary>
+
+  <div class="event-accordion__body">
+    <div class="event-accordion__toolbar">
+      {% if waiting > 0 %}
+        <span class="hint">{{ t('attendance_waiting', count=waiting) }}</span>
+      {% else %}
+        <span class="hint">{{ t('attendance_all_present') }}</span>
+      {% endif %}
+      {% if group.rows|length > group.preview %}
+      <button class="link-button" type="button" data-collapse-toggle
+              data-label-more="{{ t('Lihat semua') }}" data-label-less="{{ t('Sembunyikan') }}" hidden>
+        {{ t('Lihat semua') }}
+      </button>
+      {% endif %}
+    </div>
+
+    <div class="table-scroll">
+      <table class="registration-table">
+        <thead>
+          <tr>
+            <th>{{ t('attendance_participant') }}</th>
+            <th>{{ t('attendance_registered') }}</th>
+            <th>{{ t('attendance_status') }}</th>
+            <th>{{ t('attendance_action') }}</th>
+          </tr>
+        </thead>
+        <tbody data-collapse-list data-preview="{{ group.preview }}">
+          {% for item in group.rows %}
+          {% set person = users.get(item.user_id) %}
+          {% set check_in = attendance_by_registration.get(item._id) %}
+          <tr data-collapse-item>
+            <td>{{ person.nama if person else '-' }}<br><span class="hint">{{ person.email if person else '' }}</span></td>
+            <td>{{ item.tanggal_daftar|waktu }}</td>
+            <td>
+              {% if check_in %}
+                <span class="badge badge--ok">{{ t('attendance_present_status') }}</span>
+                <br><span class="hint">{{ check_in.checked_in_at|waktu }} UTC</span>
+              {% else %}
+                <span class="badge badge--warn">{{ t('attendance_absent') }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if not check_in %}
+              <form method="post" action="{{ url_for('attendance.check_in', registration_id=item._id) }}">
+                <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+                <button type="submit">{{ t('attendance_check_in') }}</button>
+              </form>
+              {% else %}
+                <span class="hint">&mdash;</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4"><span class="hint">{{ t('attendance_empty') }}</span></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% set page = group.page %}{% set pages = group.pages %}
+    {% with endpoint='attendance.index', event=event, label=t('attendance_pages') ~ ' ' ~ event.judul %}
+    {% include '_pagination_event.html' %}
+    {% endwith %}
+  </div>
+</details>
+{% else %}
+<section class="panel-card">
+  <p class="hint">{{ t('registrations_no_events') }}</p>
+</section>
+{% endfor %}
 {% endblock %}

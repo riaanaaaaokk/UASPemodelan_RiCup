@@ -1,4 +1,39 @@
 {% extends "base.html" %}
-{% block content %}<h1>{{ t('Riwayat kegiatan saya') }}</h1><div class="table-scroll"><table><thead><tr><th>{{ t('Kegiatan') }}</th><th>{{ t('Tanggal') }}</th><th>{{ t('Status') }}</th><th>{{ t('Sertifikat') }}</th></tr></thead><tbody>
-{% for item in items %}{% set event = events.get(item.event_id) %}{% if event %}{% set certificate = certificates.get(item._id) %}<tr><td><a href="{{ url_for('master.event_detail', event_id=event._id) }}">{{ event.judul }}</a></td><td>{{ event.tanggal }}</td><td>{{ display_label('selesai') if certificate else display_label(item.status) }}</td><td>{% if certificate and item.status == 'diterima' %}<a href="{{ url_for('documents.download_certificate', certificate_id=certificate._id) }}">{{ t('Unduh sertifikat') }}</a>{% else %}-{% endif %}</td></tr>{% endif %}{% endfor %}
-</tbody></table></div>{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>{{ t('Riwayat kegiatan saya') }}</h1>
+  {% if items %}<span class="hint">{{ t('history_found', count=rows|length) }}</span>{% endif %}
+</div>
+
+{% if rows %}
+<div class="history-list">
+  {% for row in rows %}
+  <article class="history-item">
+    <div class="history-item__main">
+      <h2 class="history-item__title">
+        <a href="{{ url_for('master.event_detail', event_id=row.event._id) }}">{{ row.event.judul }}</a>
+      </h2>
+      <p class="history-item__meta">
+        <span>{{ row.event.tanggal }}</span>
+        {% if row.event.jenis %}<span>{{ display_label(row.event.jenis) }}</span>{% endif %}
+        {% if row.event.lokasi %}<span>{{ row.event.lokasi }}</span>{% endif %}
+      </p>
+    </div>
+    <div class="history-item__side">
+      <span class="badge badge--{{ 'success' if row.cert else 'warn' }}">{{ display_label('selesai') if row.cert else display_label(row.status) }}</span>
+      {% if row.cert %}
+      <div class="history-item__actions">
+        <a class="pill pill--success" href="{{ url_for('documents.download_certificate', certificate_id=row.cert._id) }}">{{ t('Unduh sertifikat') }}</a>
+        <a class="pill" href="{{ url_for('documents.verify', code=row.cert.kode_verifikasi) }}">{{ t('Verifikasi') }}</a>
+      </div>
+      {% else %}
+      <span class="hint">{{ t('Sertifikat belum terbit') }}</span>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty" role="status">{{ t('Belum ada riwayat kegiatan.') }}</div>
+{% endif %}
+{% endblock %}

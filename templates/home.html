@@ -26,7 +26,15 @@
 <section aria-labelledby="upcoming-title">
   <h2 id="upcoming-title">{{ t('Kegiatan yang akan datang') }}</h2>
   {% if upcoming %}
-  <div class="event-grid">{% for ev in upcoming %}{{ event_card(ev) }}{% endfor %}</div>
+  <div class="event-grid event-grid--showcase" data-collapse-grid data-rows="3" data-per-row="3">
+    {% for ev in upcoming %}{{ event_card(ev) }}{% endfor %}
+  </div>
+  <div class="event-grid__footer">
+    <button class="link-button event-grid__more" type="button" data-grid-toggle hidden
+            data-label-more="{{ t('Lihat semua kegiatan') }}" data-label-less="{{ t('Sembunyikan') }}">
+      {{ t('Lihat semua kegiatan') }}
+    </button>
+  </div>
   {% else %}
   <div class="empty" role="status">{{ t('Belum ada kegiatan yang akan datang. Silakan cek kembali nanti.') }}</div>
   {% endif %}
@@ -51,58 +59,79 @@
 </div>
 
 <section class="kpi-grid" aria-label="{{ t('Ringkasan') }}">
-  <div class="kpi"><span class="kpi__label">{{ t('Total kegiatan') }}</span><strong class="kpi__value">{{ kpi.kegiatan }}</strong></div>
-  <div class="kpi"><span class="kpi__label">{{ t('Total peserta & narasumber') }}</span><strong class="kpi__value">{{ kpi.peserta + kpi.narasumber }}</strong><span class="hint">{{ kpi.peserta }} {{ t('peserta') }} · {{ kpi.narasumber }} {{ t('narasumber') }}</span></div>
-  <div class="kpi kpi--warn"><span class="kpi__label">{{ t('Pendaftaran menunggu') }}</span><strong class="kpi__value">{{ kpi.menunggu }}</strong></div>
-  <div class="kpi"><span class="kpi__label">{{ t('Status terverifikasi') }}</span><strong class="kpi__value">{{ kpi.diterima }} <small>{{ t('diterima') }}</small></strong><span class="hint">{{ kpi.ditolak }} {{ t('ditolak') }}</span></div>
+  <div class="kpi kpi--blue"><span class="kpi__label">{{ t('Total kegiatan') }}</span><strong class="kpi__value">{{ kpi.kegiatan }}</strong></div>
+  <div class="kpi kpi--indigo"><span class="kpi__label">{{ t('Total peserta') }}</span><strong class="kpi__value">{{ kpi.peserta }}</strong><span class="hint">{{ kpi.narasumber }} {{ t('narasumber') }}</span></div>
+  <div class="kpi kpi--amber"><span class="kpi__label">{{ t('Pendaftaran menunggu') }}</span><strong class="kpi__value">{{ kpi.menunggu }}</strong></div>
+  <div class="kpi kpi--emerald"><span class="kpi__label">{{ t('Diterima') }}</span><strong class="kpi__value">{{ kpi.diterima }}</strong><span class="hint">{{ kpi.ditolak }} {{ t('ditolak') }}</span></div>
 </section>
 
-<div class="two-col">
-<div class="col-main">
-  <section aria-labelledby="status-title">
-    <h2 id="status-title">{{ t('Status kegiatan') }}</h2>
-    <div class="table-scroll"><table>
-      <thead><tr><th>{{ t('Kegiatan') }}</th><th>{{ t('Tanggal') }}</th><th>{{ t('Status') }}</th><th>{{ t('Total') }}</th><th>{{ t('Diterima') }}</th><th>{{ t('Menunggu') }}</th><th>{{ t('Ditolak') }}</th><th>{{ t('Sertifikat') }}</th><th>{{ t('Materi') }}</th><th>{{ t('Laporan') }}</th></tr></thead>
-      <tbody>
-      {% for row in rows %}<tr>
-        <td>{{ row.event.judul }}</td><td>{{ row.event.tanggal }}</td><td>{{ display_label(row.state) }}</td>
-        <td>{{ row.total }}</td><td>{{ row.diterima }}</td><td>{{ row.menunggu }}</td><td>{{ row.ditolak }}</td>
-        <td>{{ row.sertifikat }}/{{ row.diterima }}</td><td>{{ row.materi }}</td>
-        <td><a href="{{ url_for('reports.report', event_id=row.event._id) }}">{{ t('Lihat') }}</a></td>
-      </tr>{% else %}<tr><td colspan="10">{{ t('Belum ada kegiatan.') }} <a href="{{ url_for('master.event_add') }}">{{ t('Tambah kegiatan') }}</a>.</td></tr>{% endfor %}
-      </tbody>
-    </table></div>
-  </section>
-
-  <section aria-labelledby="approved-title">
-    <h2 id="approved-title">{{ t('Peserta yang disetujui per kegiatan') }}</h2>
-    {% for event in events if approved_by_event.get(event._id) %}
-    <details class="accordion">
-      <summary>{{ event.judul }} ({{ approved_by_event[event._id]|length }} {{ t('peserta') }})</summary>
-      <ul>{% for person in approved_by_event[event._id] %}<li>{{ person.nama }} — {{ person.email }}</li>{% endfor %}</ul>
-    </details>
-    {% else %}
-    <div class="empty" role="status">{{ t('Belum ada pendaftaran yang disetujui.') }}</div>
+<section class="panel-card panel-card--action" aria-labelledby="action-title">
+  <h2 id="action-title">{{ t('Perlu tindakan segera') }}</h2>
+  {% if tindakan %}
+  <ul class="action-list action-list--collapsible" data-collapse-list data-preview="3">
+    {% for row in tindakan_page %}<li data-collapse-item><a class="action-list__link" href="{{ url_for('participants.registrations') }}"><span class="action-list__text">{{ t('pending_for_event', count=row.menunggu, event=row.event.judul) }}</span><span class="nav-badge">{{ row.menunggu }}</span></a></li>{% endfor %}
+    {% if pembayaran_pending and tindakan_page_no == tindakan_pages %}<li data-collapse-item data-extra><a class="action-list__link" href="{{ url_for('payments.payment_list') }}"><span class="action-list__text">{{ t('pending_payments', count=pembayaran_pending) }}</span><span class="nav-badge">{{ pembayaran_pending }}</span></a></li>{% endif %}
+  </ul>
+  <div class="collapse-actions">
+    <button type="button" class="link-button" data-collapse-toggle hidden data-label-more="{{ t('Lihat semua') }}" data-label-less="{{ t('Sembunyikan') }}">{{ t('Lihat semua') }}</button>
+  </div>
+  {% elif pembayaran_pending %}
+  <ul class="action-list">
+    <li><a class="action-list__link" href="{{ url_for('payments.payment_list') }}"><span class="action-list__text">{{ t('pending_payments', count=pembayaran_pending) }}</span><span class="nav-badge">{{ pembayaran_pending }}</span></a></li>
+  </ul>
+  {% else %}
+  <div class="empty" role="status">{{ t('Semua tugas verifikasi sudah selesai!') }}</div>
+  {% endif %}
+  {% if tindakan_pages > 1 %}
+  <nav class="pagination pagination--boxes" aria-label="{{ t('Halaman') }} {{ t('Perlu tindakan segera') }}">
+    {% for number in range(1, tindakan_pages + 1) %}
+    <a href="{{ url_for('home.index', aksi_page=number, status_page=rows_page_no) }}" class="page-box {{ 'is-active' if number == tindakan_page_no }}" {% if number == tindakan_page_no %}aria-current="page"{% endif %}>{{ number }}</a>
     {% endfor %}
-  </section>
+  </nav>
+  {% endif %}
+</section>
 
-</div>
+<section class="panel-card" aria-labelledby="status-title">
+  <h2 id="status-title">{{ t('Status kegiatan') }}</h2>
+  <div class="table-scroll"><table class="overview-table">
+    <thead><tr><th>{{ t('Kegiatan') }}</th><th>{{ t('Tanggal') }}</th><th>{{ t('Status') }}</th><th class="num">{{ t('Total') }}</th><th class="num">{{ t('Diterima') }}</th><th class="num">{{ t('Menunggu') }}</th><th class="num">{{ t('Ditolak') }}</th><th>{{ t('Sertifikat') }}</th><th></th></tr></thead>
+    <tbody data-collapse-list data-preview="3">
+    {% for row in rows_page %}<tr data-collapse-item>
+      <td class="overview-table__title">{{ row.event.judul }}</td>
+      <td class="overview-table__date">{{ row.event.tanggal }}</td>
+      <td><span class="badge {{ 'badge--success' if row.state == 'selesai' else ('badge--warn' if row.state == 'belum lengkap' else 'badge--unread') }}">{{ display_label(row.state) }}</span></td>
+      <td class="num">{{ row.total }}</td>
+      <td class="num">{{ row.diterima }}</td>
+      <td class="num">{{ row.menunggu if row.menunggu else '—' }}</td>
+      <td class="num">{{ row.ditolak if row.ditolak else '—' }}</td>
+      <td>{% if row.diterima %}{{ row.sertifikat }}/{{ row.diterima }}{% else %}<span class="hint">—</span>{% endif %}</td>
+      <td class="overview-table__action"><a href="{{ url_for('reports.report', event_id=row.event._id) }}">{{ t('Laporan') }}</a></td>
+    </tr>{% else %}<tr><td colspan="9">{{ t('Belum ada kegiatan.') }} <a href="{{ url_for('master.event_add') }}">{{ t('Tambah kegiatan') }}</a>.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <div class="collapse-actions">
+    <button type="button" class="link-button" data-collapse-toggle hidden data-label-more="{{ t('Lihat semua') }}" data-label-less="{{ t('Sembunyikan') }}">{{ t('Lihat semua') }}</button>
+  </div>
+  {% if rows_pages > 1 %}
+  <nav class="pagination pagination--boxes" aria-label="{{ t('Halaman') }} {{ t('Status kegiatan') }}">
+    {% for number in range(1, rows_pages + 1) %}
+    <a href="{{ url_for('home.index', status_page=number, aksi_page=tindakan_page_no) }}" class="page-box {{ 'is-active' if number == rows_page_no }}" {% if number == rows_page_no %}aria-current="page"{% endif %}>{{ number }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+</section>
 
-<aside class="col-side">
-  <section aria-labelledby="action-title">
-    <h2 id="action-title">{{ t('Perlu tindakan segera') }}</h2>
-    {% if tindakan or pembayaran_pending %}
-    <ul class="action-list">
-      {% for row in tindakan %}<li><a href="{{ url_for('participants.registrations') }}">{{ t('pending_for_event', count=row.menunggu, event=row.event.judul) }}</a></li>{% endfor %}
-      {% if pembayaran_pending %}<li><a href="{{ url_for('payments.payment_list') }}">{{ t('pending_payments', count=pembayaran_pending) }}</a></li>{% endif %}
-    </ul>
-    {% else %}
-    <div class="empty" role="status">{{ t('Semua tugas verifikasi sudah selesai!') }}</div>
-    {% endif %}
-  </section>
-
-</aside>
-</div>
+<section class="panel-card" aria-labelledby="approved-title">
+  <h2 id="approved-title">{{ t('Peserta yang disetujui per kegiatan') }}</h2>
+  {% for event in events if approved_by_event.get(event._id) %}
+  <details class="accordion">
+    <summary>{{ event.judul }} ({{ approved_by_event[event._id]|length }} {{ t('peserta') }})</summary>
+    <ul>{% for person in approved_by_event[event._id] %}<li>{{ person.nama }} — {{ person.email }}</li>{% endfor %}</ul>
+  </details>
+  {% else %}
+  <div class="empty" role="status">{{ t('Belum ada pendaftaran yang disetujui.') }}</div>
+  {% endfor %}
+</section>
 
 {% else %}
 <div class="page-head">
@@ -117,48 +146,80 @@
 {% endif %}
 
 <section aria-labelledby="journey-title">
-  <h2 id="journey-title">{{ t('Progres kegiatan saya') }}</h2>
+  <div class="section-head">
+    <h2 id="journey-title">{{ t('Progres kegiatan saya') }}</h2>
+    {% if journey_total %}<span class="hint">{{ t('journey_total_hint', count=journey_total) }}</span>{% endif %}
+  </div>
   {% if journey %}
-  {% for j in journey %}
-  <article class="record journey">
-    <header class="journey__head">
-      <h3><a href="{{ url_for('master.event_detail', event_id=j.event._id) }}">{{ j.event.judul }}</a></h3>
-      <span class="hint">{{ j.event.tanggal }}{% if j.event.lokasi %} · {{ j.event.lokasi }}{% endif %}</span>
-      {% if j.completed %}<span class="badge badge--success">{{ t('completed_event') }}</span>
-      {% elif j.countdown %}<span class="countdown">{{ t(j.countdown) }}</span>{% endif %}
-    </header>
-    <ol class="steps" aria-label="{{ t('Langkah untuk') }} {{ j.event.judul }}">
-      {% for s in j.steps %}
-      <li class="step step--{{ s.state }}">
-        <span class="step__icon" aria-hidden="true">{{ {'done':'✓','current':'●','pending':'○','rejected':'✕'}[s.state] }}</span>
-        <span class="step__label">{{ t(s.label) }}</span>
-        <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s.state]) }})</span>
-        <span class="step__note">{{ t(s.note) }}</span>
-      </li>
-      {% endfor %}
-    </ol>
-    <p class="next-step"><strong>{{ t('Langkah berikutnya:') }}</strong> {{ t(j.next) }}</p>
-    {% if j.butuh_bayar and j.event.batas_bayar %}<p class="hint">{{ t('Batas waktu bayar') }}: {{ j.event.batas_bayar }}</p>{% endif %}
+  {% if journey_perlu_aksi %}
+  <p class="journey-alert" role="status">
+    <strong>{{ t('journey_need_action', count=journey_perlu_aksi|length) }}</strong>
+  </p>
+  {% endif %}
+  <div class="journey-list" data-journey-list data-limit="{{ journey_limit }}">
+    {% for j in journey %}
+    <details class="record journey journey--accordion" data-journey-item
+             {% if not j.completed and j.perlu_aksi %}open{% endif %}>
+      <summary class="journey__summary">
+        <span class="journey__summary-main">
+          <strong class="journey__title">{{ j.event.judul }}</strong>
+          <span class="hint">{{ j.event.tanggal }}{% if j.event.lokasi %} · {{ j.event.lokasi }}{% endif %}</span>
+        </span>
+        <span class="journey__summary-side">
+          {% if j.perlu_aksi %}<span class="badge badge--danger">{{ t('journey_action_badge') }}</span>
+          {% elif j.completed %}<span class="badge badge--success">{{ t('completed_event') }}</span>
+          {% elif j.countdown %}<span class="countdown">{{ t(j.countdown) }}</span>
+          {% endif %}
+          <span class="journey__chevron" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </span>
+      </summary>
+      <div class="journey__body">
+        <ol class="steps" aria-label="{{ t('Langkah untuk') }} {{ j.event.judul }}">
+          {% for s in j.steps %}
+          <li class="step step--{{ s.state }}">
+            <span class="step__icon" aria-hidden="true">{{ {'done':'✓','current':'●','pending':'○','rejected':'✕'}[s.state] }}</span>
+            <span class="step__label">{{ t(s.label) }}</span>
+            <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s.state]) }})</span>
+            <span class="step__note">{{ t(s.note) }}</span>
+          </li>
+          {% endfor %}
+        </ol>
+        <p class="next-step"><strong>{{ t('Langkah berikutnya:') }}</strong> {{ t(j.next) }}</p>
+        {% if j.butuh_bayar and j.event.batas_bayar %}<p class="hint">{{ t('Batas waktu bayar') }}: {{ j.event.batas_bayar }}</p>{% endif %}
 
-    {% if j.accepted %}
-    {% if j.event.lokasi %}
-    <div class="info-box">
-      <strong>{{ t('Lokasi / tautan meeting') }}</strong>
-      {% if j.event.lokasi.startswith('http') %}<a href="{{ j.event.lokasi }}" target="_blank" rel="noopener">{{ j.event.lokasi }}</a>{% else %}<span>{{ j.event.lokasi }}</span>{% endif %}
-      <button type="button" class="copy-btn" data-copy="{{ j.event.lokasi }}">{{ t('Salin Tautan') }}</button>
-      <span class="copy-status" aria-live="polite"></span>
-    </div>
-    {% endif %}
-    <div class="journey__links">
-      <a class="pill" href="{{ url_for('documents.ticket', registration_id=j.reg._id) }}">{{ t('Kartu peserta') }}</a>
-      {% for m in j.materials %}<a class="pill" href="{{ url_for('materials.download', material_id=m._id) }}">{{ t('Materi') }}: {{ m.judul }}</a>{% endfor %}
-      {% if j.cert %}<a class="pill pill--success" href="{{ url_for('documents.download_certificate', certificate_id=j.cert._id) }}">{{ t('Unduh sertifikat') }}</a>{% endif %}
-    </div>
-    {% if not j.materials %}<p class="hint">{{ t('Materi akan muncul di sini setelah panitia mengunggahnya.') }}</p>{% endif %}
-    {% endif %}
-    <p><a href="{{ url_for('participants.mine') }}">{{ t('Kelola pembayaran dan makalah →') }}</a></p>
-  </article>
-  {% endfor %}
+        {% if j.accepted %}
+        {% if j.event.lokasi %}
+        <div class="info-box">
+          <strong>{{ t('Lokasi / tautan meeting') }}</strong>
+          {% if j.event.lokasi.startswith('http') %}<a href="{{ j.event.lokasi }}" target="_blank" rel="noopener">{{ j.event.lokasi }}</a>{% else %}<span>{{ j.event.lokasi }}</span>{% endif %}
+          <button type="button" class="copy-btn" data-copy="{{ j.event.lokasi }}">{{ t('Salin Tautan') }}</button>
+          <span class="copy-status" aria-live="polite"></span>
+        </div>
+        {% endif %}
+        <div class="journey__links">
+          <a class="pill" href="{{ url_for('documents.ticket', registration_id=j.reg._id) }}">{{ t('Kartu peserta') }}</a>
+          {% if j.event.jenis == 'konferensi' and not j.cert %}<a class="pill" href="{{ url_for('participants.mine') }}">{{ t('Unggah makalah') }}</a>{% endif %}
+          {% for m in j.materials %}<a class="pill" href="{{ url_for('materials.download', material_id=m._id) }}">{{ t('Materi') }}: {{ m.judul }}</a>{% endfor %}
+          {% if j.cert %}<a class="pill pill--success" href="{{ url_for('documents.download_certificate', certificate_id=j.cert._id) }}">{{ t('Unduh sertifikat') }}</a>{% endif %}
+        </div>
+        {% if not j.materials %}<p class="hint">{{ t('Materi akan muncul di sini setelah panitia mengunggahnya.') }}</p>{% endif %}
+        {% endif %}
+        <p><a href="{{ url_for('participants.mine') }}">{{ t('Kelola pembayaran dan makalah →') }}</a></p>
+      </div>
+    </details>
+    {% endfor %}
+  </div>
+  {% if journey_total > journey_limit %}
+  <p class="journey-more">
+    <button class="link-button" type="button" data-journey-toggle
+            data-label-more="{{ t('journey_show_all', count=journey_total) }}"
+            data-label-less="{{ t('Sembunyikan') }}">
+      {{ t('journey_show_all', count=journey_total) }}
+    </button>
+  </p>
+  {% endif %}
   {% else %}
   <div class="empty" role="status">{{ t('Anda belum mendaftar kegiatan. Mulai dari daftar kegiatan yang akan datang di bawah.') }}</div>
   {% endif %}
@@ -197,7 +258,7 @@
     <button type="button" class="filter-tab" data-filter="berbayar" aria-pressed="false">{{ t('Berbayar') }}</button>
     <button type="button" class="filter-tab" data-filter="belum" aria-pressed="false">{{ t('Belum didaftar') }}</button>
   </div>
-  <div class="event-grid" id="upcoming-grid">{% for ev in upcoming %}{{ event_card(ev) }}{% endfor %}</div>
+  <div class="event-grid event-grid--showcase" id="upcoming-grid">{% for ev in upcoming %}{{ event_card(ev) }}{% endfor %}</div>
   <p class="empty" id="filter-empty" hidden>{{ t('Tidak ada kegiatan untuk filter ini.') }}</p>
   <p><a href="{{ url_for('master.events') }}">{{ t('Lihat semua kegiatan →') }}</a></p>
   {% else %}
@@ -207,6 +268,50 @@
 
 <script>
   (function () {
+    // Progres kegiatan: batasi jumlah kartu, sisanya lewat tombol.
+    var list = document.querySelector('[data-journey-list]');
+    var jtoggle = document.querySelector('[data-journey-toggle]');
+    if (list && jtoggle) {
+      var limit = parseInt(list.getAttribute('data-limit') || '3', 10);
+      var entries = Array.prototype.slice.call(list.querySelectorAll('[data-journey-item]'));
+      if (entries.length > limit) {
+        list.classList.add('is-clipped');
+        entries.forEach(function (item, i) { if (i >= limit) item.hidden = true; });
+        jtoggle.addEventListener('click', function () {
+          var clipped = list.classList.toggle('is-clipped');
+          entries.forEach(function (item, i) { if (i >= limit) item.hidden = clipped; });
+          jtoggle.textContent = clipped
+            ? jtoggle.getAttribute('data-label-more')
+            : jtoggle.getAttribute('data-label-less');
+          jtoggle.setAttribute('aria-expanded', clipped ? 'false' : 'true');
+        });
+      } else {
+        jtoggle.parentNode.hidden = true;
+      }
+    }
+
+    // Grid kegiatan: tampilkan 3 kolom x 3 baris, sisanya lewat tombol.
+    document.querySelectorAll('[data-collapse-grid]').forEach(function (grid) {
+      var rows = parseInt(grid.getAttribute('data-rows') || '3', 10);
+      var perRow = parseInt(grid.getAttribute('data-per-row') || '3', 10);
+      var limit = rows * perRow;
+      var wrap = grid.parentNode.querySelector('[data-grid-toggle]');
+      var items = Array.prototype.slice.call(grid.children);
+      if (items.length <= limit) return;
+      grid.classList.add('is-clipped');
+      grid.style.setProperty('--grid-limit', limit);
+      if (wrap) {
+        wrap.hidden = false;
+        wrap.addEventListener('click', function () {
+          var expanded = grid.classList.toggle('is-clipped') === false;
+          wrap.textContent = expanded
+            ? wrap.getAttribute('data-label-less')
+            : wrap.getAttribute('data-label-more');
+          wrap.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        });
+      }
+    });
+
     var tabs = document.querySelectorAll('.filter-tab');
     var cards = document.querySelectorAll('#upcoming-grid .event-card-wrap');
     var empty = document.getElementById('filter-empty');

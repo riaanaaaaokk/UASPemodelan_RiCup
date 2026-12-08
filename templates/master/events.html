@@ -22,7 +22,7 @@
   {% if pages > 1 %}<span class="hint">{{ t('pagination', page=page, pages=pages) }}</span>{% endif %}
 </div>
 {% if items %}
-<div class="event-grid event-grid--listing" aria-labelledby="events-title">
+<div class="event-grid event-grid--showcase event-grid--listing" aria-labelledby="events-title">
   {% for item in items %}
   <a class="event-card" href="{{ url_for('master.event_detail', event_id=item._id) }}">
     {% if item.poster %}<img class="event-card__poster" src="{{ url_for('static', filename='uploads/events/' ~ item.poster) }}" alt="{{ t('poster_alt') }}: {{ item.judul }}" loading="lazy">{% endif %}
@@ -40,9 +40,7 @@
 {% else %}
 <div class="empty" role="status">{{ t('Tidak ada kegiatan yang sesuai. Coba ubah filter atau') }} <a href="{{ url_for('master.events') }}">{{ t('reset pencarian') }}</a>.</div>
 {% endif %}
-{% if pages > 1 %}<nav class="pagination" aria-label="{{ t('Halaman') }} {{ t('nav_events') }}">
-{% if page > 1 %}<a href="{{ url_for('master.events', page=page-1, **filters) }}">{{ t('← Sebelumnya') }}</a>{% endif %}
-<span>{{ t('pagination', page=page, pages=pages) }}</span>
-{% if page < pages %}<a href="{{ url_for('master.events', page=page+1, **filters) }}">{{ t('Berikutnya →') }}</a>{% endif %}
-</nav>{% endif %}
+{% with endpoint='master.events', label=t('Halaman') ~ ' ' ~ t('nav_events'), params=filters %}
+{% include '_pagination.html' %}
+{% endwith %}
 {% endblock %}

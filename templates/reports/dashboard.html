@@ -2,12 +2,12 @@
 {% block content %}
 <div class="page-head"><h1>{{ t('Dashboard admin') }}</h1></div>
 <section class="dashboard-summary" aria-label="{{ t('Ringkasan') }}">
-  <div class="kpi"><span class="kpi__label">{{ t('Kegiatan') }}</span><strong class="kpi__value">{{ totals.events }}</strong></div>
-  <div class="kpi"><span class="kpi__label">{{ t('Peserta') }}</span><strong class="kpi__value">{{ totals.users }}</strong></div>
-  <div class="kpi"><span class="kpi__label">{{ t('Narasumber') }}</span><strong class="kpi__value">{{ totals.speakers }}</strong></div>
-  <div class="kpi kpi--warn"><span class="kpi__label">{{ t('Pendaftaran') }} — {{ t('Menunggu') }}</span><strong class="kpi__value">{{ statuses.menunggu }}</strong></div>
-  <div class="kpi"><span class="kpi__label">{{ t('Diterima') }}</span><strong class="kpi__value">{{ statuses.diterima }}</strong></div>
-  <div class="kpi"><span class="kpi__label">{{ t('Ditolak') }}</span><strong class="kpi__value">{{ statuses.ditolak }}</strong></div>
+  <div class="kpi kpi--blue"><span class="kpi__label">{{ t('Kegiatan') }}</span><strong class="kpi__value">{{ totals.events }}</strong></div>
+  <div class="kpi kpi--indigo"><span class="kpi__label">{{ t('Peserta') }}</span><strong class="kpi__value">{{ totals.users }}</strong></div>
+  <div class="kpi kpi--teal"><span class="kpi__label">{{ t('Narasumber') }}</span><strong class="kpi__value">{{ totals.speakers }}</strong></div>
+  <div class="kpi kpi--amber"><span class="kpi__label">{{ t('Pendaftaran') }} — {{ t('Menunggu') }}</span><strong class="kpi__value">{{ statuses.menunggu }}</strong></div>
+  <div class="kpi kpi--emerald"><span class="kpi__label">{{ t('Diterima') }}</span><strong class="kpi__value">{{ statuses.diterima }}</strong></div>
+  <div class="kpi kpi--rose"><span class="kpi__label">{{ t('Ditolak') }}</span><strong class="kpi__value">{{ statuses.ditolak }}</strong></div>
 </section>
 
 <h2>{{ t('Status kegiatan') }}</h2>

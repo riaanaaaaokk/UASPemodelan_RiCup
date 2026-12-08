@@ -1,21 +1,56 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ t('edit_event') if item else t('create_event') }}</h1>
-<form method="post" class="form" enctype="multipart/form-data">
+<form method="post" class="form form--two-col" enctype="multipart/form-data">
   <label>{{ t('Judul') }} <input name="judul" required value="{{ item.judul if item else '' }}"></label>
   <label>{{ t('Tema') }} <input name="tema" value="{{ item.tema if item else '' }}"></label>
-  <label>{{ t('Deskripsi') }} <textarea name="deskripsi">{{ item.deskripsi if item else '' }}</textarea></label>
-  <label>{{ t('Jenis') }} <select name="jenis" required>{% for kind in ['seminar', 'workshop', 'webinar', 'konferensi'] %}<option value="{{ kind }}" {{ 'selected' if item and item.jenis == kind }}>{{ display_label(kind) }}</option>{% endfor %}</select></label>
-  <label>{{ t('Kategori') }} <select name="kategori_id" required>{% for cat in categories %}<option value="{{ cat._id }}" {{ 'selected' if item and item.kategori_id == cat._id }}>{{ cat.nama }}</option>{% endfor %}</select></label>
+  <label>{{ t('Jenis') }} <select name="jenis" id="event-jenis" required>{% for kind in ['seminar', 'workshop', 'webinar', 'konferensi'] %}<option value="{{ kind }}" {{ 'selected' if item and item.jenis == kind }}>{{ display_label(kind) }}</option>{% endfor %}</select></label>
+  <label>{{ t('Kategori') }} <select name="kategori_id" id="event-kategori" required>{% for cat in categories %}<option value="{{ cat._id }}" {{ 'selected' if item and item.kategori_id == cat._id }}>{{ cat.nama }}</option>{% endfor %}</select><small class="hint">{{ t('kategori_mengikuti_jenis') }}</small></label>
+  <label class="form__full">{{ t('Deskripsi') }} <textarea name="deskripsi">{{ item.deskripsi if item else '' }}</textarea></label>
   <label>{{ t('Tanggal') }} <input type="date" name="tanggal" required value="{{ item.tanggal if item else '' }}"></label>
+  <label>{{ t('Lokasi / tautan webinar') }} <input name="lokasi" value="{{ item.lokasi if item else '' }}"></label>
   <label>{{ t('Mulai') }} <input type="time" name="waktu_mulai" required value="{{ item.waktu_mulai if item else '' }}"></label>
   <label>{{ t('Selesai') }} <input type="time" name="waktu_selesai" required value="{{ item.waktu_selesai if item else '' }}"></label>
-  <label>{{ t('Lokasi / tautan webinar') }} <input name="lokasi" value="{{ item.lokasi if item else '' }}"></label>
   <label>{{ t('Biaya (Rp)') }} <input type="number" min="0" name="biaya" required value="{{ item.biaya if item else '0' }}"></label>
   <label>{{ t('Kuota peserta') }} <input type="number" min="0" name="kuota" value="{{ item.kuota if item and item.kuota else '' }}"><small class="hint">{{ t('Kosongkan atau isi 0 jika tanpa batas.') }}</small></label>
   <label>{{ t('Batas waktu bayar') }} <input type="date" name="batas_bayar" value="{{ item.batas_bayar if item and item.batas_bayar else '' }}"><small class="hint">{{ t('Untuk kegiatan berbayar. Kosongkan jika tidak ada.') }}</small></label>
   <label>{{ t('event_poster_label') }} <input type="file" name="poster" accept="image/jpeg,image/png,image/webp"><small class="hint">{{ t('event_poster_optional') }}</small></label>
-  {% if item and item.poster %}<img class="event-form__poster" src="{{ url_for('static', filename='uploads/events/' ~ item.poster) }}" alt="{{ t('poster_alt') }}: {{ item.judul }}">{% endif %}
-  <button>{{ 'Simpan' if item else 'Tambah' }}</button>
+  {% if item and item.poster %}<img class="event-form__poster form__full" src="{{ url_for('static', filename='uploads/events/' ~ item.poster) }}" alt="{{ t('poster_alt') }}: {{ item.judul }}">{% endif %}
+  <div class="form__actions"><button>{{ t('Simpan') if item else t('Tambah') }}</button></div>
 </form>
+<script>
+(function () {
+  var allowed = {{ kategori_grup|tojson }};
+  var jenis = document.getElementById('event-jenis');
+  var kategori = document.getElementById('event-kategori');
+  if (!jenis || !kategori) return;
+
+  var allOptions = Array.prototype.slice.call(kategori.options).map(function (opt) {
+    return { value: opt.value, label: opt.textContent, el: opt };
+  });
+
+  function refresh() {
+    var ids = allowed[jenis.value] || null;
+    var current = kategori.value;
+    var keep = null;
+    kategori.innerHTML = '';
+    allOptions.forEach(function (opt) {
+      if (ids && ids.indexOf(opt.value) === -1) return;
+      var node = document.createElement('option');
+      node.value = opt.value;
+      node.textContent = opt.label;
+      kategori.appendChild(node);
+      if (opt.value === current && keep === null) keep = opt.value;
+    });
+    if (keep !== null) {
+      kategori.value = keep;
+    } else if (kategori.options.length) {
+      kategori.selectedIndex = 0;
+    }
+  }
+
+  jenis.addEventListener('change', refresh);
+  refresh();
+})();
+</script>
 {% endblock %}

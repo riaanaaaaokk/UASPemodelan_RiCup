@@ -18,72 +18,82 @@ def admin(view):
 @bp.get("/admin/attendance")
 @admin
 def index():
-    try:
-        page = int(request.args.get("page", "1"))
-    except ValueError:
-        abort(400)
-    if page < 1:
-        abort(400)
+    """Kehadiran dikelompokkan per kegiatan.
 
-    criteria = {"status": "diterima"}
-    total = col("registrations").count_documents(criteria)
-    registrations = list(
-        col("registrations").find(criteria)
-        .sort([("tanggal_daftar", -1), ("_id", -1)])
-        .skip((page - 1) * 10)
-        .limit(10)
-    )
-    registration_ids = [registration["_id"] for registration in registrations]
-    users = {
-        user["_id"]: user
-        for user in col("users").find(
-            {"_id": {"$in": [registration["user_id"] for registration in registrations]}},
-            {"nama": 1, "email": 1},
-        )
-    }
-    events = {
-        event["_id"]: event
-        for event in col("events").find(
-            {"_id": {"$in": [registration["event_id"] for registration in registrations]}},
-            {"judul": 1},
-        )
-    }
-    attendance_by_registration = {
-        record["registration_id"]: record
-        for record in col("attendance").find({"registration_id": {"$in": registration_ids}})
-    }
+    Tiap kegiatan menampilkan 5 pendaftar terbaru, bisa diperluas sampai 10,
+    sisanya lewat pagination per kegiatan (`?page_<event_id>=N`).
+    """
+    preview = 5
+    per_page = 10
+
+    events = list(col("events").find({}, {"judul": 1, "tanggal": 1, "jenis": 1}).sort(
+        [("tanggal", -1), ("_id", -1)]))
+
+    groups = []
+    for event in events:
+        criteria = {"event_id": event["_id"], "status": "diterima"}
+        total = col("registrations").count_documents(criteria)
+        pages = max(1, (total + per_page - 1) // per_page)
+        try:
+            page = int(request.args.get(f"page_{event['_id']}", "1"))
+        except ValueError:
+            abort(400)
+        if page < 1 or page > pages:
+            page = 1
+        items = list(col("registrations").find(criteria)
+                     .sort([("tanggal_daftar", -1), ("_id", -1)])
+                     .skip((page - 1) * per_page).limit(per_page))
+        groups.append({"event": event, "rows": items, "page": page, "pages": pages,
+                       "total": total, "preview": preview})
+
+    rows = [item for group in groups for item in group["rows"]]
     return render_template(
         "attendance/index.html",
-        items=registrations,
-        users=users,
-        events=events,
-        attendance_by_registration=attendance_by_registration,
-        page=page,
-        pages=(total + 9) // 10,
+        groups=groups,
+        present_by_event=_present_by_event(),
+        users={user["_id"]: user for user in col("users").find(
+            {"_id": {"$in": [row["user_id"] for row in rows]}}, {"nama": 1, "email": 1})},
+        attendance_by_registration={record["registration_id"]: record for record in col("attendance").find(
+            {"registration_id": {"$in": [row["_id"] for row in rows]}})},
     )
+
+
+def _present_by_event():
+    """Jumlah peserta hadir per kegiatan."""
+    registration_event = {
+        registration["_id"]: registration.get("event_id")
+        for registration in col("registrations").find({})
+    }
+    counts = {}
+    for record in col("attendance").find({}):
+        event_id = registration_event.get(record.get("registration_id"))
+        if event_id is not None:
+            counts[event_id] = counts.get(event_id, 0) + 1
+    return counts
 
 
 @bp.post("/admin/attendance/<registration_id>")
 @admin
 def check_in(registration_id):
-    try:
-        page = int(request.form.get("page", "1"))
-    except ValueError:
-        abort(400)
-    if page < 1:
-        abort(400)
-
     registration = required_record("registrations", registration_id)
+    back = request.form.get("back", "").strip()
+
+    def kembali():
+        return redirect(back) if back.startswith("/admin/attendance") else redirect(url_for("attendance.index"))
+
     if registration.get("status") != "diterima":
-        abort(400)
+        flash(_t("msg_attendance_not_accepted"), "error")
+        return kembali()
 
     already_checked_in = get_attendance(registration["_id"]) is not None
     try:
         mark_attendance(registration["_id"], ObjectId(current_user.id))
     except ValueError:
-        abort(400)
+        flash(_t("msg_registration_not_eligible"), "error")
+        return kembali()
     flash(
         "Check-in sudah tercatat sebelumnya." if already_checked_in else "Check-in berhasil dicatat.",
         "success",
     )
-    return redirect(url_for("attendance.index", page=page))
+    # Kembali ke panel kegiatan yang sedang dibuka.
+    return kembali()
