@@ -39,7 +39,7 @@ def register():
             flash(_t("msg_register_ok"), "success")
             return redirect(url_for("auth.login"))
 
-    return render_template("auth/register.html")
+    return render_template("auth/auth.html", mode="register")
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -60,7 +60,7 @@ def login():
             return redirect(url_for("home.index"))
         flash(_t("msg_login_fail"), "error")
 
-    return render_template("auth/login.html")
+    return render_template("auth/auth.html", mode="login")
 
 
 @bp.route("/logout")

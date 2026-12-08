@@ -6,7 +6,7 @@
   <title>{{ t('app_name') }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ asset_version }}">
 </head>
-<body class="{{ 'public-page' if not current_user.is_authenticated else 'account-page' }}">
+<body class="{{ 'public-page' if not current_user.is_authenticated else 'account-page' }}{{ ' auth-page' if request.endpoint in ['auth.login', 'auth.register'] }}">
   <a class="skip-link" href="#main">{{ t('skip_to_content') }}</a>
   {% set endpoint = request.endpoint or '' %}
   {% set is_events_page = endpoint.startswith('master.event') or endpoint in ['master.schedule', 'master.rundown_import', 'materials.index'] %}
@@ -200,10 +200,12 @@
             </span>
           </div>
           {% else %}
+          {% if endpoint not in ['auth.login', 'auth.register'] %}
           <div class="guest-actions">
             <a class="guest-register" href="{{ url_for('auth.register') }}" aria-current="{{ 'page' if endpoint == 'auth.register' else 'false' }}">{{ t('nav_register') }}</a>
             <a class="btn guest-login" href="{{ url_for('auth.login') }}" aria-current="{{ 'page' if endpoint == 'auth.login' else 'false' }}">{{ t('nav_login') }}</a>
           </div>
+          {% endif %}
           {% endif %}
         </div>
       </header>
