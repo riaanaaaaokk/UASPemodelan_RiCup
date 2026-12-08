@@ -209,6 +209,14 @@ def index():
         certificates.sort(key=lambda j: str(j["event"].get("tanggal", "")), reverse=True)
         context["certificates_total"] = len(certificates)
         context["certificates"] = certificates[:CERT_PREVIEW_LIMIT]
+    else:
+        # Halaman publik dipakai sebagai etalase: tampilkan angka nyata
+        # sebagai bukti sosial (kegiatan, peserta, narasumber).
+        context["stats"] = {
+            "kegiatan": col("events").count_documents({}),
+            "peserta": col("users").count_documents({"role": "peserta"}),
+            "narasumber": col("speakers").count_documents({}),
+        }
     return render_template("home.html", **context)
 
 

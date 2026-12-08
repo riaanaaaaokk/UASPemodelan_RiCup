@@ -1450,3 +1450,189 @@ body.auth-page { min-height: 100vh; background: radial-gradient(1100px 520px at 
   .kpi, .record, .feature-card, .event-card, .cert-card { transition: none; }
   .feature-card:hover, .event-card:hover { transform: none; }
 }
+
+/* ============================================================
+   Halaman publik (sebelum login) — etalase kegiatan
+   Prinsip: satu kartu hero dengan gambar latar beropasitas rendah
+   (teks di area putih, foto terlihat di kanan), angka nyata sebagai
+   bukti sosial, langkah berbentuk kartu, dan pita ajakan navy.
+   ============================================================ */
+.landing-hero {
+  /* DEMO: gradasi ini meniru gambar latar beropasitas rendah.
+     Saat foto asli siap, ganti nilai --hero-image dengan url('uploads/...')
+     — sisa lapisan (selubung putih) tidak perlu diubah. */
+  --hero-image:
+    radial-gradient(30% 70% at 88% 78%, rgb(30 58 138 / 0.30), transparent 72%),
+    radial-gradient(24% 52% at 70% 20%, rgb(255 255 255 / 0.65), transparent 70%),
+    radial-gradient(72% 120% at 94% 10%, rgb(37 99 235 / 0.40), transparent 60%),
+    radial-gradient(66% 110% at 76% 98%, rgb(30 58 138 / 0.28), transparent 64%),
+    linear-gradient(118deg, #f7faff 0%, #e9f0fd 38%, #d3e0f9 74%, #c5d4f6 100%);
+  position: relative;
+  overflow: hidden;
+  margin: 0 0 2.5rem;
+  padding: clamp(1.75rem, 3.5vw, 3rem);
+  background-color: #fff;
+  background-image:
+    linear-gradient(100deg, rgb(255 255 255 / 0.96) 0%, rgb(255 255 255 / 0.90) 40%, rgb(255 255 255 / 0.55) 70%, rgb(255 255 255 / 0.18) 100%),
+    var(--hero-image);
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat;
+  border: 1px solid var(--stroke);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-2);
+}
+.landing-hero__copy { position: relative; z-index: 1; min-width: 0; }
+.landing-hero h1 {
+  margin: 0 0 0.75rem;
+  max-width: 22ch;
+  font-size: clamp(1.8rem, 1.15rem + 2.3vw, 2.8rem);
+  color: var(--surface-2);
+}
+.landing-hero .lead { max-width: 62ch; margin: 0; font-size: 1.05rem; line-height: 1.7; color: #475569; }
+.landing-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.9rem;
+  padding: 0.3rem 0.75rem 0.3rem 0.6rem;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  color: #1d4ed8;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.landing-badge__dot {
+  width: 0.45rem; height: 0.45rem;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgb(22 163 74 / 0.18);
+}
+.landing-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem 1rem;
+  margin: 1.75rem 0 0;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--stroke);
+}
+.landing-stats > div { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.landing-stats dt { order: 2; font-size: 0.78rem; font-weight: 700; color: #64748b; }
+.landing-stats dd {
+  order: 1;
+  margin: 0;
+  font-family: 'Lato', sans-serif;
+  font-size: clamp(1.35rem, 1.1rem + 0.7vw, 1.7rem);
+  font-weight: 800;
+  color: var(--surface-2);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+/* Tautan "lihat semua" di sisi judul bagian */
+.landing-link { font-size: 0.9rem; font-weight: 800; color: var(--primary); text-decoration: none; white-space: nowrap; }
+.landing-link:hover { text-decoration: underline; }
+
+/* Langkah mengikuti kegiatan sebagai kartu bernomor */
+.flow--cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 0.9rem;
+  margin: 1.15rem 0 0;
+}
+.flow--cards li {
+  position: relative;
+  padding: 2.1rem 1.05rem 1.05rem;
+  background: #fff;
+  border: 1px solid var(--stroke);
+  border-radius: 0.9rem;
+  box-shadow: var(--shadow-1);
+  font-size: 0.94rem;
+  color: #334155;
+  line-height: 1.5;
+}
+.flow--cards li::before {
+  content: counter(step, decimal-leading-zero);
+  position: absolute;
+  top: 0.7rem; left: 1.05rem;
+  display: block;
+  width: auto; height: auto;
+  border-radius: 0;
+  background: none;
+  color: #6366f1;
+  font-family: 'Lato', sans-serif;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.flow--cards li strong { display: block; margin-bottom: 0.15rem; color: #0f172a; }
+
+/* Pita ajakan di penutup halaman */
+.landing-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin: 2.5rem 0 0;
+  padding: clamp(1.4rem, 3vw, 2rem) clamp(1.4rem, 3.5vw, 2.4rem);
+  border-radius: 1.15rem;
+  background: linear-gradient(135deg, #262b4f, #1e3a8a);
+  box-shadow: var(--shadow-3);
+}
+.landing-cta h2 { margin: 0 0 0.35rem; color: #fff; font-size: clamp(1.15rem, 1rem + 0.6vw, 1.5rem); }
+.landing-cta p { margin: 0; max-width: 56ch; color: #cbd6e8; font-size: 0.95rem; line-height: 1.6; }
+.landing-cta__actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+.btn.landing-cta__primary { background: var(--sidebar-accent); border-color: var(--sidebar-accent); color: #262b4f; }
+.btn.landing-cta__primary:hover { background: #fde047; border-color: #fde047; color: #1e2338; }
+.btn.landing-cta__ghost { background: transparent; border-color: rgb(255 255 255 / 0.45); color: #f8fafc; }
+.btn.landing-cta__ghost:hover { background: rgb(255 255 255 / 0.14); border-color: #fff; color: #fff; }
+
+/* Sampul pengganti untuk kartu kegiatan tanpa poster.
+   Catatan: `.event-card span` (0,1,1) mengalahkan (0,1,0), jadi
+   selektornya dinaikkan agar warna & ukuran teks tetap sesuai. */
+.event-card .event-card__cover {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 140px;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.55rem;
+  background: linear-gradient(135deg, #1e3a8a, #2563eb);
+  color: rgb(255 255 255 / 0.92);
+}
+.event-card__cover svg {
+  width: 38px; height: 38px;
+  fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.event-card .event-card__cover-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fff;
+}
+.event-card__cover--konferensi { background: linear-gradient(135deg, #4c1d95, #7c3aed); }
+.event-card__cover--workshop { background: linear-gradient(135deg, #0f766e, #14b8a6); }
+.event-card__cover--webinar { background: linear-gradient(135deg, #b45309, #f59e0b); }
+
+@media (max-width: 900px) {
+  .landing-hero h1 { max-width: 26ch; }
+}
+@media (max-width: 640px) {
+  .landing-stats { gap: 0.85rem 0.75rem; }
+  .landing-cta { flex-direction: column; align-items: stretch; }
+  .landing-cta__actions .btn { flex: 1 1 100%; }
+}
+
+@media (max-width: 640px) {
+  /* Di layar sempit, tautan "lihat semua" turun ke bawah judul agar tidak berdesakan. */
+  .section-head--stack { flex-direction: column; align-items: flex-start; gap: 0.3rem; }
+}
