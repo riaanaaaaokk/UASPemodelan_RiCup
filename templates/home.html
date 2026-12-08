@@ -124,9 +124,33 @@
 <section class="panel-card" aria-labelledby="approved-title">
   <h2 id="approved-title">{{ t('Peserta yang disetujui per kegiatan') }}</h2>
   {% for event in events if approved_by_event.get(event._id) %}
-  <details class="accordion">
-    <summary>{{ event.judul }} ({{ approved_by_event[event._id]|length }} {{ t('peserta') }})</summary>
-    <ul>{% for person in approved_by_event[event._id] %}<li>{{ person.nama }} — {{ person.email }}</li>{% endfor %}</ul>
+  {% set approved = approved_by_event[event._id] %}
+  <details class="accordion event-accordion">
+    <summary class="event-accordion__summary">
+      <span class="event-accordion__chevron" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+      </span>
+      <span class="event-accordion__main">
+        <span class="event-accordion__title">{{ event.judul }}</span>
+        <span class="event-accordion__meta">{{ event.tanggal }}{% if event.lokasi %} &middot; {{ event.lokasi }}{% endif %}</span>
+      </span>
+      <span class="event-accordion__badges">
+        <span class="badge badge--success">{{ approved|length }} {{ t('peserta') }}</span>
+      </span>
+    </summary>
+    <div class="event-accordion__body">
+      <ul class="approved-list">
+        {% for person in approved %}
+        <li class="approved-list__item">
+          <span class="approved-list__avatar" aria-hidden="true">{{ person.nama[:1]|upper }}</span>
+          <span class="approved-list__main">
+            <span class="approved-list__name">{{ person.nama }}</span>
+            <span class="approved-list__email">{{ person.email }}</span>
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
   </details>
   {% else %}
   <div class="empty" role="status">{{ t('Belum ada pendaftaran yang disetujui.') }}</div>

@@ -460,7 +460,7 @@ def speaker_list():
         abort(400)
     total = col("speakers").count_documents({})
     items = col("speakers").find().sort([("nama", 1), ("_id", 1)]).skip((page - 1) * 10).limit(10)
-    return render_template("master/speakers.html", items=items, page=page,
+    return render_template("master/speakers.html", items=items, page=page, total=total,
                            pages=(total + 9) // 10)
 
 

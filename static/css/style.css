@@ -564,6 +564,43 @@ button:disabled, button[disabled] { cursor: progress; }
   .event-accordion__body { padding: 0.85rem 0.9rem 1rem; }
 }
 
+/* Peserta disetujui per kegiatan: baris orang, bukan poin teks polos */
+.event-accordion .approved-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+.approved-list__item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  background: #fff;
+  border: 1px solid var(--stroke);
+  border-radius: 0.7rem;
+  transition: background-color var(--transition), border-color var(--transition);
+}
+.approved-list__item:hover { background: #f8fafc; border-color: #cfd9e8; }
+.approved-list__avatar {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 800;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+}
+.approved-list__main { display: flex; flex-direction: column; min-width: 0; }
+.approved-list__name { font-weight: 700; color: #1e293b; line-height: 1.35; }
+.approved-list__email { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+
 /* Daftar/tabel minimalis: tampilkan 3 item, sisanya disembunyikan */
 [data-collapse-list].is-collapsed[data-preview="3"] > [data-collapse-item]:nth-child(n+4),
 [data-collapse-list].is-collapsed[data-preview="5"] > [data-collapse-item]:nth-child(n+6) { display: none; }

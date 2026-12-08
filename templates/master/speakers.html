@@ -1,9 +1,36 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ t('Narasumber') }}</h1><p><a href="{{ url_for('master.speaker_add') }}">{{ t('Tambah narasumber') }}</a></p>
-<table><thead><tr><th>{{ t('Nama') }}</th><th>{{ t('Institusi') }}</th><th>{{ t('Jabatan') }}</th><th>{{ t('Tindakan') }}</th></tr></thead><tbody>
-{% for item in items %}<tr><td>{{ item.nama }}</td><td>{{ item.institusi }}</td><td>{{ item.jabatan }}</td><td><a href="{{ url_for('master.speaker_edit', speaker_id=item._id) }}">{{ t('Ubah') }}</a><form method="post" action="{{ url_for('master.speaker_delete', speaker_id=item._id) }}" onsubmit="return confirm({{ t('Hapus narasumber?')|tojson }})"><button>{{ t('Hapus') }}</button></form></td></tr>{% else %}<tr><td colspan="4">{{ t('Belum ada narasumber.') }}</td></tr>{% endfor %}
-</tbody></table>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Seminar &amp; Conference Management</p>
+    <h1>{{ t('nav_speakers') }}</h1>
+  </div>
+  <a class="btn" href="{{ url_for('master.speaker_add') }}">{{ t('Tambah narasumber') }}</a>
+</div>
+<div class="section-head">
+  <p class="results-count" role="status">{{ t('speakers_found', count=total) }}</p>
+  {% if pages > 1 %}<span class="hint">{{ t('pagination', page=page, pages=pages) }}</span>{% endif %}
+</div>
+<div class="table-scroll">
+  <table class="user-list-table">
+    <thead><tr><th>{{ t('Nama') }}</th><th>{{ t('Institusi') }}</th><th>{{ t('Jabatan') }}</th><th>{{ t('Tindakan') }}</th></tr></thead>
+    <tbody>
+    {% for item in items %}<tr>
+      <td><strong class="speaker-name">{{ item.nama }}</strong></td>
+      <td>{{ item.institusi or '—' }}</td>
+      <td>{{ item.jabatan or '—' }}</td>
+      <td>
+        <div class="participant-actions">
+          <a href="{{ url_for('master.speaker_edit', speaker_id=item._id) }}">{{ t('Ubah') }}</a>
+          <form method="post" action="{{ url_for('master.speaker_delete', speaker_id=item._id) }}" onsubmit="return confirm({{ t('Hapus narasumber?')|tojson }})">
+            <button class="btn--danger participant-delete__button" type="submit" aria-label="{{ t('Hapus') }}" title="{{ t('Hapus') }}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button>
+          </form>
+        </div>
+      </td>
+    </tr>{% else %}<tr><td colspan="4" class="hint">{{ t('Belum ada narasumber.') }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
 {% with endpoint='master.speaker_list', label=t('Halaman') ~ ' ' ~ t('nav_speakers') %}
 {% include '_pagination.html' %}
 {% endwith %}
