@@ -281,6 +281,32 @@
     })();
   </script>
   <script>
+    // Popover lonceng notifikasi: tutup saat klik di luar atau tekan Escape.
+    (function () {
+      var menus = document.querySelectorAll('details.notification-menu');
+      if (!menus.length) return;
+
+      function close(menu) {
+        menu.open = false;
+        var summary = menu.querySelector('summary');
+        if (summary) summary.focus();
+      }
+
+      document.addEventListener('click', function (event) {
+        Array.prototype.forEach.call(menus, function (menu) {
+          if (menu.open && !menu.contains(event.target)) menu.open = false;
+        });
+      });
+
+      document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') return;
+        Array.prototype.forEach.call(menus, function (menu) {
+          if (menu.open) close(menu);
+        });
+      });
+    })();
+  </script>
+  <script>
     // Minimalis 3 item, tombol untuk menampilkan seluruh daftar di halaman itu.
     document.querySelectorAll('[data-collapse-list]').forEach(function (list) {
       var preview = parseInt(list.getAttribute('data-preview') || '3', 10);
