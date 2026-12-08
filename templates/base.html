@@ -6,7 +6,7 @@
   <title>{{ t('app_name') }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ asset_version }}">
 </head>
-<body class="{{ 'public-page' if not current_user.is_authenticated else 'account-page' }}">
+<body class="{{ 'public-page' if not current_user.is_authenticated else 'account-page' }}{{ ' auth-page' if request.endpoint in ['auth.login', 'auth.register'] }}">
   <a class="skip-link" href="#main">{{ t('skip_to_content') }}</a>
   {% set endpoint = request.endpoint or '' %}
   {% set is_events_page = endpoint.startswith('master.event') or endpoint in ['master.schedule', 'master.rundown_import', 'materials.index'] %}
@@ -156,14 +156,16 @@
             <img class="brand-logo" src="{{ url_for('static', filename='images/fst-logo.png') }}" alt="">
             <span class="site-brand__copy"><strong>{{ t('app_name') }}</strong><small>{{ t('faculty_name') }}</small></span>
           </a>
+          {% endif %}
+        </div>
+
+        <div class="header-actions">
+          {% if not current_user.is_authenticated %}
           <nav class="primary-nav" aria-label="{{ t('nav_section') }}">
             <a href="{{ url_for('home.index') }}" aria-current="{{ 'page' if endpoint == 'home.index' else 'false' }}">{{ t('nav_home') }}</a>
             <a href="{{ url_for('master.events') }}" aria-current="{{ 'page' if is_events_page else 'false' }}">{{ t('nav_events') }}</a>
           </nav>
           {% endif %}
-        </div>
-
-        <div class="header-actions">
           <nav class="lang" aria-label="{{ t('lang_label') }}">
             <a href="{{ url_for('auth.set_lang', code='id') }}" class="{{ 'active' if lang == 'id' }}" aria-current="{{ 'page' if lang == 'id' else 'false' }}">ID</a>
             <a href="{{ url_for('auth.set_lang', code='en') }}" class="{{ 'active' if lang == 'en' }}" aria-current="{{ 'page' if lang == 'en' else 'false' }}">EN</a>
@@ -200,10 +202,12 @@
             </span>
           </div>
           {% else %}
+          {% if endpoint not in ['auth.login', 'auth.register'] %}
           <div class="guest-actions">
             <a class="guest-register" href="{{ url_for('auth.register') }}" aria-current="{{ 'page' if endpoint == 'auth.register' else 'false' }}">{{ t('nav_register') }}</a>
             <a class="btn guest-login" href="{{ url_for('auth.login') }}" aria-current="{{ 'page' if endpoint == 'auth.login' else 'false' }}">{{ t('nav_login') }}</a>
           </div>
+          {% endif %}
           {% endif %}
         </div>
       </header>
