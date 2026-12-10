@@ -163,4 +163,68 @@ document.querySelectorAll('form').forEach(function (f) {
         });
       });
     })();
+
+/* ---- Antrean admin: tab status, pratinjau baris, dan detail per baris ---- */
+    (function () {
+      var sections = document.querySelectorAll('[data-queue]');
+      if (!sections.length) return;
+
+      Array.prototype.forEach.call(sections, function (section) {
+        var tabs = Array.prototype.slice.call(section.querySelectorAll('[data-status-filter]'));
+        var list = section.querySelector('[data-collapse-list]');
+        if (!tabs.length || !list) return;
+
+        var rows = Array.prototype.slice.call(list.querySelectorAll('tr[data-status]'));
+        var toggle = section.querySelector('[data-collapse-toggle]');
+        var empty = section.querySelector('[data-filter-empty]');
+        var preview = parseInt(list.getAttribute('data-preview') || '0', 10) || rows.length;
+        var filter = 'all';
+        var expanded = false;
+
+        function render() {
+          var shown = 0;
+          rows.forEach(function (row, index) {
+            var match = filter === 'all' || row.getAttribute('data-status') === filter;
+            var visible = match && (filter !== 'all' || expanded || index < preview);
+            row.hidden = !visible;
+            if (visible) shown += 1;
+          });
+          if (empty) empty.hidden = shown > 0;
+          if (toggle) {
+            toggle.hidden = !(filter === 'all' && rows.length > preview);
+            toggle.textContent = expanded
+              ? toggle.getAttribute('data-label-less')
+              : toggle.getAttribute('data-label-more');
+            toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          }
+        }
+
+        tabs.forEach(function (tab) {
+          tab.addEventListener('click', function () {
+            filter = tab.getAttribute('data-status-filter') || 'all';
+            tabs.forEach(function (other) {
+              other.setAttribute('aria-pressed', other === tab ? 'true' : 'false');
+            });
+            render();
+          });
+        });
+
+        if (toggle) {
+          toggle.addEventListener('click', function () {
+            expanded = !expanded;
+            render();
+          });
+        }
+
+        var menus = Array.prototype.slice.call(section.querySelectorAll('details.row-menu'));
+        menus.forEach(function (menu) {
+          menu.addEventListener('toggle', function () {
+            if (!menu.open) return;
+            menus.forEach(function (other) { if (other !== menu) other.open = false; });
+          });
+        });
+
+        render();
+      });
+    })();
 })();

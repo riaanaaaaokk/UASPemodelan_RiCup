@@ -1,21 +1,36 @@
 {% extends "base.html" %}
 {% macro event_card(ev) -%}
-<div class="event-card-wrap" data-berbayar="{{ 1 if ev.biaya and ev.biaya > 0 else 0 }}" data-terdaftar="{{ 1 if registered_ids and ev._id in registered_ids else 0 }}">
+<div class="event-card-wrap" data-berbayar="{{ 1 if ev.biaya and ev.biaya > 0 else 0 }}" data-terdaftar="{{ 1 if registered_ids and ev._id in registered_ids else 0 }}" data-jenis="{{ ev.jenis }}">
 <a class="event-card" href="{{ url_for('master.event_detail', event_id=ev._id) }}">
   {% if ev.poster %}
   <img class="event-card__poster" src="{{ url_for('static', filename='uploads/events/' ~ ev.poster) }}" alt="{{ t('poster_alt') }}: {{ ev.judul }}" loading="lazy">
   {% else %}
-  <span class="event-card__cover" aria-hidden="true">
-    <svg viewBox="0 0 24 24" focusable="false"><path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5v-13ZM8 3v4m8-4v4M4 11h16"/></svg>
+  <span class="event-card__cover event-card__cover--type" aria-hidden="true">
     <span class="event-card__cover-label">{{ display_label(ev.jenis) }}</span>
   </span>
   {% endif %}
-  <span class="event-card__meta">{{ display_label(ev.jenis) }}</span>
+  {% if ev.poster or (registered_ids and ev._id in registered_ids) %}
+  <span class="event-card__tags">
+    {% if ev.poster %}<span class="event-card__chip">{{ display_label(ev.jenis) }}</span>{% endif %}
+    {% if registered_ids and ev._id in registered_ids %}<span class="event-card__chip event-card__chip--ok">{{ t('Sudah terdaftar') }}</span>{% endif %}
+  </span>
+  {% endif %}
   <strong>{{ ev.judul }}</strong>
   {% if ev.tema %}<span class="event-card__theme">{{ ev.tema }}</span>{% endif %}
-  <span class="event-card__details">{{ ev.tanggal }}{% if ev.waktu_mulai %} · {{ ev.waktu_mulai }}{% endif %}{% if ev.lokasi %} · {{ ev.lokasi }}{% endif %}</span>
+  <ul class="event-card__meta-list">
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M8 3.5v4M16 3.5v4M3.5 10.5h17"/></svg>
+      <span><time datetime="{{ ev.tanggal }}">{{ tanggal_panjang(ev.tanggal) }}</time>{% if ev.waktu_mulai %} · {{ ev.waktu_mulai }}{% endif %}</span>
+    </li>
+    {% if ev.lokasi %}
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s6.5-6.1 6.5-11a6.5 6.5 0 1 0-13 0C5.5 14.9 12 21 12 21Z"/><circle cx="12" cy="10" r="2.4"/></svg>
+      <span>{{ ev.lokasi }}</span>
+    </li>
+    {% endif %}
+  </ul>
   <span class="event-card__footer">
-    <span class="event-card__price">{% if ev.biaya and ev.biaya > 0 %}{{ t('Berbayar') }}{% else %}{{ t('Gratis') }}{% endif %}{% if registered_ids and ev._id in registered_ids %} · <strong>{{ t('Sudah terdaftar') }}</strong>{% endif %}</span>
+    <span class="event-card__price">{% if ev.biaya and ev.biaya > 0 %}Rp {{ '{:,.0f}'.format(ev.biaya|float).replace(',', '.') }}{% else %}{{ t('Gratis') }}{% endif %}</span>
     <span class="event-card__link">{{ t('Lihat') }} <span aria-hidden="true">→</span></span>
   </span>
 </a>
@@ -26,7 +41,7 @@
 {% if not current_user.is_authenticated %}
 {% set st = stats or {} %}
 {% set lead_event = upcoming[0] if upcoming else None %}
-<section class="landing-hero" aria-labelledby="hero-title">
+<section class="landing-hero landing-hero--card" aria-labelledby="hero-title">
   <div class="landing-hero__copy">
     <h1 id="hero-title">{{ t('Ikuti seminar dan konferensi, dari daftar sampai sertifikat.') }}</h1>
     <p class="lead">{{ t('Lihat kegiatan yang akan datang, daftar dalam beberapa klik, pantau status pendaftaran dan pembayaran, lalu unduh materi dan sertifikat di satu tempat.') }}</p>
@@ -34,39 +49,51 @@
       <a class="btn" href="{{ url_for('master.events') }}">{{ t('Lihat semua kegiatan') }}</a>
       <a class="btn btn--outline" href="{{ url_for('auth.register') }}">{{ t('Daftar akun peserta') }}</a>
     </div>
-    <dl class="landing-stats">
+    <dl class="landing-stats landing-stats--card">
       <div><dt>{{ t('Kegiatan') }}</dt><dd>{{ st.get('kegiatan', 0) }}</dd></div>
       <div><dt>{{ t('Peserta') }}</dt><dd>{{ st.get('peserta', 0) }}</dd></div>
       <div><dt>{{ t('Narasumber') }}</dt><dd>{{ st.get('narasumber', 0) }}</dd></div>
     </dl>
   </div>
   {% if lead_event %}
-  <div class="landing-showcase">
-    <div class="landing-showcase__frame">
-      {% if lead_event.poster %}
-      <img class="landing-showcase__image" src="{{ url_for('static', filename='uploads/events/' ~ lead_event.poster) }}" alt="{{ t('poster_alt') }}: {{ lead_event.judul }}">
-      {% else %}
-      <span class="landing-showcase__image event-card__cover" aria-hidden="true">
-        <svg viewBox="0 0 24 24" focusable="false"><path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5v-13ZM8 3v4m8-4v4M4 11h16"/></svg>
-        <span class="event-card__cover-label">{{ display_label(lead_event.jenis) }}</span>
+  <div class="landing-hero__visual">
+    <a class="landing-poster" href="{{ url_for('master.event_detail', event_id=lead_event._id) }}">
+      <span class="landing-poster__frame">
+        {% if lead_event.poster %}
+        <img src="{{ url_for('static', filename='uploads/events/' ~ lead_event.poster) }}" alt="">
+        {% else %}
+        <span class="landing-cover" aria-hidden="true">
+          <span class="landing-cover__type">{{ display_label(lead_event.jenis) }}</span>
+          <span class="landing-cover__date">{{ tanggal_panjang(lead_event.tanggal) }}</span>
+        </span>
+        {% endif %}
+        <span class="landing-poster__label">
+          <span class="landing-poster__text">
+            <strong>{{ lead_event.judul }}</strong>
+            <span><time datetime="{{ lead_event.tanggal }}">{{ tanggal_panjang(lead_event.tanggal) }}</time>{% if lead_event.lokasi %} · {{ lead_event.lokasi }}{% endif %}</span>
+          </span>
+          <span class="landing-poster__arrow" aria-hidden="true">→</span>
+        </span>
       </span>
-      {% endif %}
-      <a class="landing-showcase__label" href="{{ url_for('master.event_detail', event_id=lead_event._id) }}">
-        <strong>{{ lead_event.judul }}</strong>
-        <span>{{ lead_event.tanggal }}{% if lead_event.lokasi %} · {{ lead_event.lokasi }}{% endif %}</span>
-      </a>
-    </div>
+    </a>
   </div>
   {% endif %}
 </section>
 
-<section aria-labelledby="upcoming-title">
-  <div class="section-head section-head--stack">
+<section class="landing-band" aria-labelledby="upcoming-title">
+  <div class="section-head section-head--stack landing-head">
     <h2 id="upcoming-title">{{ t('Kegiatan yang akan datang') }}</h2>
     <a class="landing-link" href="{{ url_for('master.events') }}">{{ t('Lihat semua kegiatan') }} <span aria-hidden="true">→</span></a>
   </div>
   {% if upcoming %}
-  <div class="event-grid event-grid--showcase" data-collapse-grid data-rows="3" data-per-row="3">
+  {% set jenis_list = upcoming | map(attribute='jenis') | unique | list %}
+  {% if jenis_list | length > 1 %}
+  <div class="queue-tabs landing-tabs" role="group" aria-label="{{ t('Filter kategori kegiatan') }}">
+    <button class="queue-tab" type="button" data-jenis="" aria-pressed="true">{{ t('Semua') }}</button>
+    {% for k in jenis_list %}<button class="queue-tab" type="button" data-jenis="{{ k }}" aria-pressed="false">{{ display_label(k)|title }}</button>{% endfor %}
+  </div>
+  {% endif %}
+  <div class="event-grid event-grid--showcase" id="landing-upcoming" data-collapse-grid data-rows="3" data-per-row="3">
     {% for ev in upcoming %}{{ event_card(ev) }}{% endfor %}
   </div>
   <div class="event-grid__footer">
@@ -75,22 +102,39 @@
       {{ t('Lihat semua kegiatan') }}
     </button>
   </div>
+  <script>
+    (function () {
+      // Saring etalase kegiatan tamu menurut kategori yang benar-benar ada.
+      var tabs = document.querySelectorAll('.landing-tabs .queue-tab');
+      var grid = document.getElementById('landing-upcoming');
+      if (!tabs.length || !grid) return;
+      var cards = Array.prototype.slice.call(grid.querySelectorAll('.event-card-wrap'));
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var jenis = tab.getAttribute('data-jenis') || '';
+          tabs.forEach(function (other) { other.setAttribute('aria-pressed', other === tab ? 'true' : 'false'); });
+          grid.classList.toggle('is-filtered', jenis !== '');
+          cards.forEach(function (card) { card.hidden = jenis !== '' && card.getAttribute('data-jenis') !== jenis; });
+        });
+      });
+    })();
+  </script>
   {% else %}
   <div class="empty" role="status">{{ t('Belum ada kegiatan yang akan datang. Silakan cek kembali nanti.') }}</div>
   {% endif %}
 </section>
 
-<section aria-labelledby="guest-flow">
-  <div class="section-head section-head--stack">
-    <h2 id="guest-flow">{{ t('Cara ikut kegiatan') }}</h2>
+<section class="landing-steps" aria-labelledby="guest-flow">
+  <div class="landing-steps__head">
+    <h2 id="guest-flow" class="landing-band__title">{{ t('Cara ikut kegiatan') }}</h2>
     <a class="landing-link" href="{{ url_for('auth.login') }}">{{ t('nav_login') }} <span aria-hidden="true">→</span></a>
   </div>
-  <ol class="flow flow--cards">
-    <li><strong>{{ t('Buat akun.') }}</strong> {{ t('Daftar sebagai peserta. Gratis.') }}</li>
-    <li><strong>{{ t('Pilih kegiatan.') }}</strong> {{ t('Daftar dari halaman detail kegiatan.') }}</li>
-    <li><strong>{{ t('Tunggu verifikasi.') }}</strong> {{ t('Panitia menerima pendaftaran Anda.') }}</li>
-    <li><strong>{{ t('Bayar dan unggah makalah') }}</strong> {{ t('bila kegiatan memintanya.') }}</li>
-    <li><strong>{{ t('Ambil materi dan sertifikat') }}</strong> {{ t('dari halaman Riwayat saya.') }}</li>
+  <ol class="flow-rail">
+    <li class="flow-rail__item"><strong class="flow-rail__title">{{ t('Buat akun.') }}</strong> <span class="flow-rail__note">{{ t('Daftar sebagai peserta. Gratis.') }}</span></li>
+    <li class="flow-rail__item"><strong class="flow-rail__title">{{ t('Pilih kegiatan.') }}</strong> <span class="flow-rail__note">{{ t('Daftar dari halaman detail kegiatan.') }}</span></li>
+    <li class="flow-rail__item"><strong class="flow-rail__title">{{ t('Tunggu verifikasi.') }}</strong> <span class="flow-rail__note">{{ t('Panitia menerima pendaftaran Anda.') }}</span></li>
+    <li class="flow-rail__item"><strong class="flow-rail__title">{{ t('Bayar dan unggah makalah') }}</strong> <span class="flow-rail__note">{{ t('bila kegiatan memintanya.') }}</span></li>
+    <li class="flow-rail__item"><strong class="flow-rail__title">{{ t('Ambil materi dan sertifikat') }}</strong> <span class="flow-rail__note">{{ t('dari halaman Riwayat saya.') }}</span></li>
   </ol>
 </section>
 

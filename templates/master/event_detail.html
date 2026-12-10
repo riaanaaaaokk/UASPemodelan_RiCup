@@ -75,11 +75,42 @@
 
     <section class="event-panel" aria-labelledby="schedule-title">
       <h2 id="schedule-title">{{ t('Rundown') }}</h2>
-      <div class="table-scroll">
-        <table><thead><tr><th>{{ t('Block') }}</th><th>{{ t('Waktu') }}</th><th>{{ t('Durasi (menit)') }}</th><th>{{ t('Agenda') }}</th><th>{{ t('Narasumber') }}</th><th>{{ t('Moderator') }}</th></tr></thead><tbody>
-        {% for r in rundown %}<tr><td>{% if loop.previtem is not defined or loop.previtem.blok != r.blok %}{{ r.blok }}{% endif %}</td><td>{{ r.mulai }}–{{ r.selesai }}</td><td>{{ r.durasi }}</td><td>{{ r.judul }}</td><td>{{ r.narasumber }}</td><td>{{ r.moderator }}</td></tr>{% else %}<tr><td colspan="6">{{ t('Belum ada sesi.') }}</td></tr>{% endfor %}
-        </tbody></table>
+      {% set by_name = namespace(map={}) %}
+      {% for person in speakers.values() %}{% set _ = by_name.map.update({person.nama: person}) %}{% endfor %}
+      {% if rundown %}
+      <div class="rundown">
+        <p class="rundown__head" aria-hidden="true"><span>{{ t('Waktu') }}</span><span>{{ t('Agenda') }}</span></p>
+        <ol class="rundown__list">
+          {% for r in rundown %}
+          {% set is_block = r.blok and (loop.previtem is not defined or loop.previtem.blok != r.blok) %}
+          {% set speaker = by_name.map.get(r.narasumber) %}
+          {% set moderator = by_name.map.get(r.moderator) %}
+          <li class="rundown__row{{ ' rundown__row--block' if is_block }}">
+            {% if is_block %}<p class="rundown__block"><span class="rundown__block-label">{{ t('Block') }}</span>{{ r.blok }}</p>{% endif %}
+            <div class="rundown__time">
+              <p class="rundown__clock">{{ r.mulai }}–{{ r.selesai }}</p>
+              <p class="rundown__duration"><span class="sr-only">{{ t('Durasi (menit)') }}: </span>{{ r.durasi }} min</p>
+            </div>
+            <div class="rundown__body">
+              <h3 class="rundown__title">{{ r.judul }}</h3>
+              {% if r.narasumber and r.narasumber != '-' %}
+              <p class="rundown__people">
+                <span class="rundown__role">{{ t('Narasumber') }}</span>
+                <span class="rundown__person"><span class="rundown__name">{{ r.narasumber }}</span>{% if speaker and speaker.institusi %}<span class="rundown__org">{{ speaker.institusi }}</span>{% endif %}</span>
+              </p>
+              {% endif %}
+              {% if r.moderator and r.moderator != '-' %}
+              <p class="rundown__people">
+                <span class="rundown__role">{{ t('Moderator') }}</span>
+                <span class="rundown__person"><span class="rundown__name">{{ r.moderator }}</span>{% if moderator and moderator.institusi %}<span class="rundown__org">{{ moderator.institusi }}</span>{% endif %}</span>
+              </p>
+              {% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ol>
       </div>
+      {% else %}<p class="empty" role="status">{{ t('Belum ada sesi.') }}</p>{% endif %}
     </section>
   </div>
 

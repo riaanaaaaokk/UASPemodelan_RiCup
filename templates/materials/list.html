@@ -1,18 +1,24 @@
 {% extends "base.html" %}
 {% block content %}
-<p><a href="{{ url_for('master.event_detail', event_id=event._id) }}">← {{ event.judul }}</a></p>
-<h1>{{ t('Materi narasumber') }}</h1>
+<div class="page-head">
+  <div>
+    <p class="crumb"><a href="{{ url_for('master.event_detail', event_id=event._id) }}">← {{ event.judul }}</a></p>
+    <h1>{{ t('Materi narasumber') }}</h1>
+  </div>
+</div>
 {% if links %}
-<form method="post" enctype="multipart/form-data" class="form">
-  <label>{{ t('Narasumber') }}
-    <select name="speaker_id" required>{% for link in links %}{% set person = speakers.get(link.speaker_id) %}{% if person %}<option value="{{ person._id }}">{{ person.nama }} ({{ display_label(link.peran) }})</option>{% endif %}{% endfor %}</select>
-  </label>
-  <label>{{ t('Judul materi') }} <input name="judul" required></label>
-  <label>{{ t('File PDF (maksimal 10 MB)') }} <input type="file" name="materi" accept="application/pdf" required></label>
-  <button>{{ t('Unggah materi') }}</button>
-</form>
-{% else %}<p>{{ t('Pasangkan narasumber terlebih dahulu di halaman rundown.') }}</p>{% endif %}
-<div class="table-scroll"><table><thead><tr><th>{{ t('Narasumber') }}</th><th>{{ t('Judul') }}</th><th>{{ t('Diunggah') }}</th><th>{{ t('Unduh') }}</th></tr></thead><tbody>
+<section class="upload-panel">
+  <form method="post" enctype="multipart/form-data" class="form form--two-col">
+    <label>{{ t('Narasumber') }}
+      <select name="speaker_id" required>{% for link in links %}{% set person = speakers.get(link.speaker_id) %}{% if person %}<option value="{{ person._id }}">{{ person.nama }} ({{ display_label(link.peran) }})</option>{% endif %}{% endfor %}</select>
+    </label>
+    <label>{{ t('Judul materi') }} <input name="judul" required></label>
+    <label class="form__full">{{ t('File PDF (maksimal 10 MB)') }} <input type="file" name="materi" accept="application/pdf" required></label>
+    <div class="form__actions"><button>{{ t('Unggah materi') }}</button></div>
+  </form>
+</section>
+{% else %}<div class="empty" role="status">{{ t('Pasangkan narasumber terlebih dahulu di halaman rundown.') }}</div>{% endif %}
+<div class="table-scroll materials-table"><table><thead><tr><th>{{ t('Narasumber') }}</th><th>{{ t('Judul') }}</th><th>{{ t('Diunggah') }}</th><th>{{ t('Unduh') }}</th></tr></thead><tbody>
 {% for item in items %}<tr><td>{{ speakers[item.speaker_id].nama if item.speaker_id in speakers else '-' }}</td><td>{{ item.judul }}</td><td>{{ item.tanggal_upload.strftime('%Y-%m-%d %H:%M') }}</td><td><a href="{{ url_for('materials.download', material_id=item._id) }}">{{ t('Unduh') }}</a></td></tr>{% else %}<tr><td colspan="4">{{ t('Belum ada materi.') }}</td></tr>{% endfor %}
 </tbody></table></div>
 {% endblock %}

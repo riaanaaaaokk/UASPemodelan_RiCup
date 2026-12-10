@@ -1,25 +1,120 @@
 {% extends "base.html" %}
 {% block content %}
-<p><a href="{{ url_for('master.event_detail', event_id=event._id) }}">← {{ event.judul }}</a></p>
+<nav class="back-link">
+  <a href="{{ url_for('master.event_detail', event_id=event._id) }}">← {{ event.judul }}</a>
+</nav>
 <h1>{{ t('Kelola rundown dan panitia') }}</h1>
-<h2>{{ t('Narasumber dan moderator') }}</h2>
-<form method="post" action="{{ url_for('master.assign_speaker', event_id=event._id) }}" class="inline"><label>{{ t('Nama') }} <select name="speaker_id">{% for person in speakers %}<option value="{{ person._id }}">{{ person.nama }}</option>{% endfor %}</select></label><label>{{ t('Peran') }} <select name="peran"><option value="narasumber">{{ t('Narasumber') }}</option><option value="moderator">{{ t('Moderator') }}</option></select></label><button>{{ t('Pasangkan') }}</button></form>
-<ul>{% for link in links %}{% for person in speakers if person._id == link.speaker_id %}<li>{{ person.nama }} — {{ display_label(link.peran) }} <form class="inline" method="post" action="{{ url_for('master.unassign_speaker', event_id=event._id, link_id=link._id) }}" onsubmit="return confirm({{ t('Yakin ingin menghapus data ini? Tindakan ini tidak bisa dibatalkan.')|tojson }})"><button>{{ t('Lepas') }}</button></form></li>{% endfor %}{% endfor %}</ul>
-<h2>{{ t('Impor rundown dari Excel') }}</h2>
-<p>{{ t('Kolom: Block, Waktu Mulai, Waktu Selesai, Agenda (format HH:MM).') }} <a href="{{ url_for('master.rundown_template') }}">{{ t('Unduh template Excel') }}</a></p>
-<form method="post" action="{{ url_for('master.rundown_import', event_id=event._id) }}" enctype="multipart/form-data" class="form" onsubmit="return confirm({{ t('Rundown yang ada akan diganti dengan isi file. Lanjutkan?')|tojson }})"><label>{{ t('File Excel (.xlsx)') }} <input type="file" name="file" accept=".xlsx" required></label><button>{{ t('Impor rundown') }}</button></form>
-<h2>{{ t('Tambah sesi') }}</h2>
-<form method="post" class="form">
-<label>{{ t('Judul sesi') }} <input name="judul" required></label><label>{{ t('Mulai') }} <input type="time" name="waktu_mulai" required></label><label>{{ t('Selesai') }} <input type="time" name="waktu_selesai" required></label>
-<label>{{ t('Narasumber') }} <select name="speaker_id"><option value="">—</option>{% for person in speakers %}<option value="{{ person._id }}">{{ person.nama }}</option>{% endfor %}</select></label>
-<label>{{ t('Moderator') }} <select name="moderator_id"><option value="">—</option>{% for person in speakers %}<option value="{{ person._id }}">{{ person.nama }}</option>{% endfor %}</select></label><button>{{ t('Tambah sesi') }}</button></form>
-<h2>{{ t('Sesi saat ini') }}</h2>
-{% for s in sessions %}<form class="inline session" method="post" action="{{ url_for('master.session_edit', event_id=event._id, session_id=s._id) }}">
-<label>{{ t('Judul') }} <input name="judul" required value="{{ s.judul }}"></label><label>{{ t('Mulai') }} <input type="time" name="waktu_mulai" required value="{{ s.waktu_mulai }}"></label><label>{{ t('Selesai') }} <input type="time" name="waktu_selesai" required value="{{ s.waktu_selesai }}"></label>
-<label>{{ t('Narasumber') }} <select name="speaker_id"><option value="">—</option>{% for person in speakers %}<option value="{{ person._id }}" {{ 'selected' if person._id == s.speaker_id }}>{{ person.nama }}</option>{% endfor %}</select></label>
-<label>{{ t('Moderator') }} <select name="moderator_id"><option value="">—</option>{% for person in speakers %}<option value="{{ person._id }}" {{ 'selected' if person._id == s.moderator_id }}>{{ person.nama }}</option>{% endfor %}</select></label><button>{{ t('Simpan') }}</button></form>
-<form method="post" action="{{ url_for('master.session_delete', event_id=event._id, session_id=s._id) }}" onsubmit="return confirm({{ t('Yakin ingin menghapus data ini? Tindakan ini tidak bisa dibatalkan.')|tojson }})"><button>{{ t('Hapus sesi') }}</button></form>
-{% else %}<p>{{ t('Belum ada sesi.') }}</p>{% endfor %}
-<h2>{{ t('Panitia') }}</h2><form class="inline" method="post" action="{{ url_for('master.committee_add', event_id=event._id) }}"><label>{{ t('Nama') }} <input name="nama" required></label><label>{{ t('Jabatan') }} <input name="jabatan" required></label><button>{{ t('Tambah') }}</button></form>
-<ul>{% for person in committee %}<li>{{ person.nama }} — {{ person.jabatan }} <form class="inline" method="post" action="{{ url_for('master.committee_delete', event_id=event._id, committee_id=person._id) }}" onsubmit="return confirm({{ t('Yakin ingin menghapus data ini? Tindakan ini tidak bisa dibatalkan.')|tojson }})"><button>{{ t('Hapus') }}</button></form></li>{% endfor %}</ul>
+
+<div class="schedule-page">
+  <section class="event-panel schedule-panel" aria-labelledby="schedule-speakers-title">
+    <h2 id="schedule-speakers-title">{{ t('Narasumber dan moderator') }}</h2>
+    <form method="post" action="{{ url_for('master.assign_speaker', event_id=event._id) }}" class="inline">
+      <label>{{ t('Nama') }} <select name="speaker_id">{% for person in speakers %}<option value="{{ person._id }}">{{ person.nama }}</option>{% endfor %}</select></label>
+      <label>{{ t('Peran') }} <select name="peran"><option value="narasumber">{{ t('Narasumber') }}</option><option value="moderator">{{ t('Moderator') }}</option></select></label>
+      <button>{{ t('Pasangkan') }}</button>
+    </form>
+    <ul class="schedule-people">
+      {% for link in links %}
+        {% for person in speakers if person._id == link.speaker_id %}
+        <li class="schedule-people__item">
+          <div class="schedule-people__main">
+            <strong>{{ person.nama }}</strong>
+            <span>{{ display_label(link.peran) }}{% if person.institusi %} · {{ person.institusi }}{% endif %}</span>
+          </div>
+          <form class="schedule-people__remove" method="post" action="{{ url_for('master.unassign_speaker', event_id=event._id, link_id=link._id) }}" onsubmit="return confirm({{ t('Yakin ingin menghapus data ini? Tindakan ini tidak bisa dibatalkan.')|tojson }})"><button>{{ t('Lepas') }}</button></form>
+        </li>
+        {% endfor %}
+      {% else %}
+        <li class="schedule-people__item"><span class="hint">{{ t('Belum ada narasumber.') }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="event-panel schedule-panel" aria-labelledby="schedule-sessions-title">
+    <h2 id="schedule-sessions-title">{{ t('Sesi saat ini') }}</h2>
+    <div class="rundown rundown--edit">
+      {% for s in sessions %}
+      <form class="rundown__form" method="post" action="{{ url_for('master.session_edit', event_id=event._id, session_id=s._id) }}">
+        <div class="rundown__time">
+          <label class="rundown__field">
+            <span class="rundown__label">{{ t('Mulai') }}</span>
+            <input class="rundown__input rundown__input--clock" type="time" name="waktu_mulai" required value="{{ s.waktu_mulai }}">
+          </label>
+          <label class="rundown__field">
+            <span class="rundown__label">{{ t('Selesai') }}</span>
+            <input class="rundown__input rundown__input--clock" type="time" name="waktu_selesai" required value="{{ s.waktu_selesai }}">
+          </label>
+        </div>
+        <div class="rundown__body">
+          <label class="rundown__field">
+            <span class="rundown__label">{{ t('Judul') }}</span>
+            <input class="rundown__input rundown__input--title" name="judul" required value="{{ s.judul }}">
+          </label>
+          <div class="rundown__split">
+            <label class="rundown__field">
+              <span class="rundown__label">{{ t('Narasumber') }}</span>
+              <select name="speaker_id"><option value="">—</option>{% for person in speakers %}<option value="{{ person._id }}" {{ 'selected' if person._id == s.speaker_id }}>{{ person.nama }}</option>{% endfor %}</select>
+              {% for person in speakers if person._id == s.speaker_id and person.institusi %}<span class="rundown__org">{{ person.institusi }}</span>{% endfor %}
+            </label>
+            <label class="rundown__field">
+              <span class="rundown__label">{{ t('Moderator') }}</span>
+              <select name="moderator_id"><option value="">—</option>{% for person in speakers %}<option value="{{ person._id }}" {{ 'selected' if person._id == s.moderator_id }}>{{ person.nama }}</option>{% endfor %}</select>
+              {% for person in speakers if person._id == s.moderator_id and person.institusi %}<span class="rundown__org">{{ person.institusi }}</span>{% endfor %}
+            </label>
+          </div>
+          <div class="rundown__actions">
+            <button>{{ t('Simpan') }}</button>
+            <button class="rundown__remove" type="submit" formnovalidate formaction="{{ url_for('master.session_delete', event_id=event._id, session_id=s._id) }}" onclick="return confirm({{ t('Yakin ingin menghapus data ini? Tindakan ini tidak bisa dibatalkan.')|tojson }})">{{ t('Hapus sesi') }}</button>
+          </div>
+        </div>
+      </form>
+      {% else %}
+      <p class="empty" role="status">{{ t('Belum ada sesi.') }}</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="event-panel schedule-panel" aria-labelledby="schedule-add-title">
+    <h2 id="schedule-add-title">{{ t('Tambah sesi') }}</h2>
+    <form method="post" class="form form--two-col">
+      <label class="form__full">{{ t('Judul sesi') }} <input name="judul" required></label>
+      <label>{{ t('Mulai') }} <input type="time" name="waktu_mulai" required></label>
+      <label>{{ t('Selesai') }} <input type="time" name="waktu_selesai" required></label>
+      <label>{{ t('Narasumber') }} <select name="speaker_id"><option value="">—</option>{% for person in speakers %}<option value="{{ person._id }}">{{ person.nama }}</option>{% endfor %}</select></label>
+      <label>{{ t('Moderator') }} <select name="moderator_id"><option value="">—</option>{% for person in speakers %}<option value="{{ person._id }}">{{ person.nama }}</option>{% endfor %}</select></label>
+      <div class="form__actions"><button>{{ t('Tambah sesi') }}</button></div>
+    </form>
+  </section>
+
+  <section class="event-panel schedule-panel" aria-labelledby="schedule-import-title">
+    <h2 id="schedule-import-title">{{ t('Impor rundown dari Excel') }}</h2>
+    <p class="schedule-panel__note">{{ t('Kolom: Block, Waktu Mulai, Waktu Selesai, Agenda (format HH:MM).') }} <a href="{{ url_for('master.rundown_template') }}">{{ t('Unduh template Excel') }}</a></p>
+    <form method="post" action="{{ url_for('master.rundown_import', event_id=event._id) }}" enctype="multipart/form-data" class="form" onsubmit="return confirm({{ t('Rundown yang ada akan diganti dengan isi file. Lanjutkan?')|tojson }})">
+      <label>{{ t('File Excel (.xlsx)') }} <input type="file" name="file" accept=".xlsx" required></label>
+      <button>{{ t('Impor rundown') }}</button>
+    </form>
+  </section>
+
+  <section class="event-panel schedule-panel" aria-labelledby="schedule-committee-title">
+    <h2 id="schedule-committee-title">{{ t('Panitia') }}</h2>
+    <form class="inline" method="post" action="{{ url_for('master.committee_add', event_id=event._id) }}">
+      <label>{{ t('Nama') }} <input name="nama" required></label>
+      <label>{{ t('Jabatan') }} <input name="jabatan" required></label>
+      <button>{{ t('Tambah') }}</button>
+    </form>
+    <ul class="schedule-people">
+      {% for person in committee %}
+      <li class="schedule-people__item">
+        <div class="schedule-people__main">
+          <strong>{{ person.nama }}</strong>
+          <span>{{ person.jabatan }}</span>
+        </div>
+        <form class="schedule-people__remove" method="post" action="{{ url_for('master.committee_delete', event_id=event._id, committee_id=person._id) }}" onsubmit="return confirm({{ t('Yakin ingin menghapus data ini? Tindakan ini tidak bisa dibatalkan.')|tojson }})"><button>{{ t('Hapus') }}</button></form>
+      </li>
+      {% else %}
+      <li class="schedule-people__item"><span class="hint">{{ t('Belum ada panitia.') }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
 {% endblock %}

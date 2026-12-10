@@ -1,4 +1,5 @@
 import os
+from datetime import date
 
 from flask import Flask, flash, g, redirect, render_template, session, url_for
 from flask_login import LoginManager, current_user
@@ -25,6 +26,27 @@ def _asset_version():
     return str(int(newest)) if newest else "1"
 
 ASSET_VERSION = _asset_version()
+
+NAMA_BULAN = {
+    "id": ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus",
+           "September", "Oktober", "November", "Desember"),
+    "en": ("January", "February", "March", "April", "May", "June", "July", "August",
+           "September", "October", "November", "December"),
+}
+
+
+def format_tanggal_panjang(value, lang="id"):
+    """Ubah tanggal tersimpan (YYYY-MM-DD) menjadi bentuk yang enak dibaca."""
+    if not value:
+        return "-"
+    parts = str(value)[:10].split("-")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        return str(value)
+    tahun, bulan, hari = (int(part) for part in parts)
+    if not 1 <= bulan <= 12:
+        return str(value)
+    return f"{hari} {NAMA_BULAN.get(lang, NAMA_BULAN['id'])[bulan - 1]} {tahun}"
+
 
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
@@ -69,6 +91,8 @@ def create_app():
             "asset_version": ASSET_VERSION,
             "t": lambda key, **kw: translate(key, lang, **kw),
             "display_label": lambda value: display_label(value, lang),
+            "tanggal_panjang": lambda value: format_tanggal_panjang(value, lang),
+            "today": date.today().isoformat(),
             "unread_notifications": unread_notifications,
             "recent_notifications": recent_notifications,
         }

@@ -1,41 +1,113 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ t('Pendaftaran saya') }}</h1>
+<div class="page-head">
+  <h1>{{ t('Pendaftaran saya') }}</h1>
+</div>
 {% for item in items %}
   {% set event = events.get(item.event_id) %}
   {% set payment = payments.get(item._id) %}
   {% set paper = papers.get(item._id) %}
   {% set certificate = certificates.get(item._id) %}
   {% if event %}
-  <section class="record">
-    <h2><a href="{{ url_for('master.event_detail', event_id=event._id) }}">{{ event.judul }}</a></h2>
-    <p>{{ event.tanggal }} · {{ t('Pendaftaran') }}: <span class="badge badge--{{ 'success' if certificate else {'diterima':'success','ditolak':'danger','menunggu':'warn'}.get(item.status,'') }}">{{ display_label('selesai') if certificate else display_label(item.status) }}</span>{% if payment %} · {{ t('Pembayaran') }}: <span class="badge badge--{{ {'diterima':'success','ditolak':'danger','menunggu':'warn'}.get(payment.status,'') }}">{{ display_label(payment.status) }}</span>{% endif %}</p>
-    <p class="next-step"><strong>{{ t('Langkah berikutnya:') }}</strong>
-      {% if item.status == 'menunggu' %}{{ t('menunggu verifikasi panitia.') }}
-      {% elif item.status == 'ditolak' %}{{ t('pendaftaran ditolak. Hubungi panitia jika ada pertanyaan.') }}
-      {% elif event.biaya > 0 and not payment %}{{ t('unggah bukti pembayaran di bawah.') }}
-      {% elif event.biaya > 0 and payment.status == 'ditolak' %}{{ t('bukti pembayaran ditolak. Unggah ulang di bawah.') }}
-      {% elif event.biaya > 0 and payment.status != 'diterima' %}{{ t('menunggu verifikasi pembayaran oleh panitia.') }}
-      {% elif event.jenis == 'konferensi' and not paper %}{{ t('unggah makalah di bawah.') }}
-      {% elif certificate %}{{ t('sertifikat sudah tersedia untuk diunduh.') }}
-      {% else %}{{ t('simpan kartu peserta. Sertifikat tersedia setelah kegiatan selesai dan diterbitkan panitia.') }}{% endif %}
-    </p>
-    {% if event.biaya > 0 and item.status != 'ditolak' and (not payment or payment.status != 'diterima') %}
-      <form method="post" action="{{ url_for('payments.upload', registration_id=item._id) }}" enctype="multipart/form-data" class="form">
-        <label>{{ t('Foto bukti pembayaran (JPG/PNG, maksimal 5 MB)') }}<input type="file" name="bukti" accept="image/jpeg,image/png" required></label><button>{{ t('Upload bukti') }}</button>
-      </form>
+  {# Progres bertahap: rail langkah menunjukkan posisi, panel memuat satu aksi berikutnya. #}
+  {% set reg_done = item.status == 'diterima' %}
+  {% set reg_wait = item.status == 'menunggu' %}
+  {% set reg_fail = item.status == 'ditolak' %}
+  {% set pay_needed = event.biaya > 0 %}
+  {% set pay_done = not pay_needed or (payment and payment.status == 'diterima') %}
+  {% set paper_needed = event.jenis == 'konferensi' %}
+  {% set paper_done = paper %}
+  {% set cert_done = certificate %}
+  {% set s1 = 'done' if reg_done else ('rejected' if reg_fail else 'current') %}
+  {% set s2 = 'done' if pay_done else ('rejected' if payment and payment.status == 'ditolak' else ('current' if reg_done else 'pending')) %}
+  {% set s3 = 'done' if paper_done else ('current' if reg_done and pay_done else 'pending') %}
+  {% set s4 = 'done' if cert_done else ('current' if reg_done and pay_done and (not paper_needed or paper_done) else 'pending') %}
+  {% if reg_wait or reg_fail %}{% set active = 'reg' %}
+  {% elif not pay_done %}{% set active = 'pay' %}
+  {% elif paper_needed and not paper_done %}{% set active = 'paper' %}
+  {% else %}{% set active = 'ticket' %}{% endif %}
+  {% set active_label = t('Pendaftaran') if active == 'reg' else (t('Pembayaran') if active == 'pay' else (t('Makalah') if active == 'paper' else (t('Sertifikat') if certificate else t('Kartu peserta')))) %}
+  <article class="record progress-card">
+    <header class="progress-card__head">
+      <div class="progress-card__id">
+        <h2><a href="{{ url_for('master.event_detail', event_id=event._id) }}">{{ event.judul }}</a></h2>
+        <p class="progress-card__meta">{{ event.tanggal }}</p>
+      </div>
+      <span class="badge badge--{{ 'success' if certificate else {'diterima':'success','ditolak':'danger','menunggu':'warn'}.get(item.status,'') }}">{{ display_label('selesai') if certificate else display_label(item.status) }}</span>
+    </header>
+
+    <ol class="steps progress-card__steps" aria-label="{{ t('Langkah untuk') }} {{ event.judul }}">
+      <li class="step step--{{ s1 }}">
+        <span class="step__icon" aria-hidden="true">{{ {'done':'✓','current':'●','pending':'○','rejected':'✕'}[s1] }}</span>
+        <span class="step__label">{{ t('Pendaftaran') }}</span>
+        <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s1]) }})</span>
+        <span class="step__note">{{ display_label(item.status) }}</span>
+      </li>
+      <li class="step step--{{ s2 }}">
+        <span class="step__icon" aria-hidden="true">{{ {'done':'✓','current':'●','pending':'○','rejected':'✕'}[s2] }}</span>
+        <span class="step__label">{{ t('Pembayaran') }}</span>
+        <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s2]) }})</span>
+        <span class="step__note">{% if not pay_needed %}{{ t('Gratis') }}{% elif payment %}{{ display_label(payment.status) }}{% else %}{{ t('belum') }}{% endif %}</span>
+      </li>
+      {% if paper_needed %}
+      <li class="step step--{{ s3 }}">
+        <span class="step__icon" aria-hidden="true">{{ {'done':'✓','current':'●','pending':'○','rejected':'✕'}[s3] }}</span>
+        <span class="step__label">{{ t('Makalah') }}</span>
+        <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s3]) }})</span>
+        <span class="step__note">{% if paper_done %}{{ display_label('selesai') }}{% else %}{{ t('belum') }}{% endif %}</span>
+      </li>
+      {% endif %}
+      <li class="step step--{{ s4 }}">
+        <span class="step__icon" aria-hidden="true">{{ {'done':'✓','current':'●','pending':'○','rejected':'✕'}[s4] }}</span>
+        <span class="step__label">{{ t('Kartu peserta') }} / {{ t('Sertifikat') }}</span>
+        <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s4]) }})</span>
+        <span class="step__note">{% if cert_done %}{{ display_label('selesai') }}{% elif reg_done %}{{ t('perlu tindakan') }}{% else %}{{ t('belum') }}{% endif %}</span>
+      </li>
+    </ol>
+
+    <div class="step-panel">
+      <div class="step-panel__copy">
+        <p class="step-panel__title">{{ t('Langkah berikutnya:') }} <strong>{{ active_label }}</strong></p>
+        <p class="next-step">
+        {% if item.status == 'menunggu' %}{{ t('menunggu verifikasi panitia.') }}
+        {% elif item.status == 'ditolak' %}{{ t('pendaftaran ditolak. Hubungi panitia jika ada pertanyaan.') }}
+        {% elif event.biaya > 0 and not payment %}{{ t('unggah bukti pembayaran di bawah.') }}
+        {% elif event.biaya > 0 and payment.status == 'ditolak' %}{{ t('bukti pembayaran ditolak. Unggah ulang di bawah.') }}
+        {% elif event.biaya > 0 and payment.status != 'diterima' %}{{ t('menunggu verifikasi pembayaran oleh panitia.') }}
+        {% elif event.jenis == 'konferensi' and not paper %}{{ t('unggah makalah di bawah.') }}
+        {% elif certificate %}{{ t('sertifikat sudah tersedia untuk diunduh.') }}
+        {% else %}{{ t('simpan kartu peserta. Sertifikat tersedia setelah kegiatan selesai dan diterbitkan panitia.') }}{% endif %}
+        </p>
+      </div>
+
+      {% if active == 'pay' and event.biaya > 0 and item.status != 'ditolak' and (not payment or payment.status != 'diterima') %}
+        <form method="post" action="{{ url_for('payments.upload', registration_id=item._id) }}" enctype="multipart/form-data" class="form">
+          <label>{{ t('Foto bukti pembayaran (JPG/PNG, maksimal 5 MB)') }}<input type="file" name="bukti" accept="image/jpeg,image/png" required></label><button>{{ t('Upload bukti') }}</button>
+        </form>
+      {% elif active == 'paper' and event.jenis == 'konferensi' and item.status == 'diterima' %}
+        <form method="post" action="{{ url_for('documents.upload_paper', registration_id=item._id) }}" enctype="multipart/form-data" class="form">
+          <label>{{ t('Judul makalah') }} <input name="judul" required></label><label>{{ t('Makalah PDF (maksimal 10 MB)') }}<input type="file" name="makalah" accept="application/pdf" required></label><button>{{ t('Upload makalah') }}</button>
+        </form>
+      {% elif active == 'ticket' and item.status == 'diterima' %}
+        <p class="step-panel__cta">
+          {% if certificate %}
+          <a class="btn" href="{{ url_for('documents.download_certificate', certificate_id=certificate._id) }}">{{ t('Unduh sertifikat PDF') }}</a>
+          {% else %}
+          <a class="btn" href="{{ url_for('documents.ticket', registration_id=item._id) }}">{{ t('Lihat / cetak kartu peserta') }}</a>
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+
+    {% if payment or paper or item.status == 'diterima' %}
+    <div class="progress-card__links">
+      {% if payment %}<a href="{{ url_for('payments.photo', payment_id=payment._id) }}">{{ t('Lihat foto bukti') }}</a>{% endif %}
+      {% if paper %}<a href="{{ url_for('documents.download_paper', paper_id=paper._id) }}">{{ t('Unduh makalah:') }} {{ paper.judul }}</a>{% endif %}
+      {% if item.status == 'diterima' %}<a href="{{ url_for('documents.ticket_pdf', registration_id=item._id) }}">{{ t('Unduh e-ticket PDF') }}</a>{% endif %}
+      {% if item.status == 'diterima' %}{% for material in materials.get(item.event_id, []) %}<a href="{{ url_for('materials.download', material_id=material._id) }}">{{ t('Materi') }}: {{ material.judul }}</a>{% endfor %}{% endif %}
+    </div>
     {% endif %}
-    {% if payment %}<p class="participant-actions-line"><a href="{{ url_for('payments.photo', payment_id=payment._id) }}">{{ t('Lihat foto bukti') }}</a></p>{% endif %}
-    {% if event.jenis == 'konferensi' and item.status == 'diterima' %}
-      <form method="post" action="{{ url_for('documents.upload_paper', registration_id=item._id) }}" enctype="multipart/form-data" class="form">
-        <label>{{ t('Judul makalah') }} <input name="judul" required></label><label>{{ t('Makalah PDF (maksimal 10 MB)') }}<input type="file" name="makalah" accept="application/pdf" required></label><button>{{ t('Upload makalah') }}</button>
-      </form>
-      {% if paper %}<p class="participant-actions-line"><a href="{{ url_for('documents.download_paper', paper_id=paper._id) }}">{{ t('Unduh makalah:') }} {{ paper.judul }}</a></p>{% endif %}
-    {% endif %}
-    {% if item.status == 'diterima' %}<p class="participant-actions-line"><a href="{{ url_for('documents.ticket', registration_id=item._id) }}">{{ t('Lihat / cetak kartu peserta') }}</a><a href="{{ url_for('documents.ticket_pdf', registration_id=item._id) }}">{{ t('Unduh e-ticket PDF') }}</a></p>{% endif %}
-    {% if item.status == 'diterima' %}{% for material in materials.get(item.event_id, []) %}<p><a href="{{ url_for('materials.download', material_id=material._id) }}">{{ t('Materi') }}: {{ material.judul }}</a></p>{% endfor %}{% endif %}
-    {% if certificate and item.status == 'diterima' %}<p class="participant-actions-line"><a href="{{ url_for('documents.download_certificate', certificate_id=certificate._id) }}">{{ t('Unduh sertifikat PDF') }}</a></p>{% endif %}
-  </section>
+  </article>
   {% endif %}
-{% else %}<p>{{ t('Belum ada pendaftaran.') }}</p>{% endfor %}
+{% else %}<div class="empty" role="status">{{ t('Belum ada pendaftaran.') }}</div>{% endfor %}
 {% endblock %}

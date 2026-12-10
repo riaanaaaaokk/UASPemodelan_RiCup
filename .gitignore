@@ -37,6 +37,7 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-graphify-out/  # keluaran knowledge graph (alat lokal)
-.tmp-shots/  # tangkapan layar & probe audit
-.impeccable/  # simpanan audit lokal Impeccable
+# Keluaran alat lokal: knowledge graph, tangkapan layar audit, simpanan Impeccable
+graphify-out/
+.tmp-shots/
+.impeccable/
