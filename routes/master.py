@@ -1,4 +1,6 @@
 """Master data kegiatan: kategori, kegiatan, narasumber, panitia dan rundown."""
+import base64
+import binascii
 import re
 from datetime import datetime, time
 from io import BytesIO
@@ -25,6 +27,10 @@ PHOTO_DIR = Path(__file__).resolve().parent.parent / "static" / "uploads" / "spe
 EVENT_POSTER_DIR = Path(__file__).resolve().parent.parent / "static" / "uploads" / "events"
 MAX_EVENT_POSTER = 5 * 1024 * 1024
 EVENT_IMAGE_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
+# Foto narasumber tampil sebagai avatar bulat; simpan sebagai persegi 800px.
+MAX_SPEAKER_PHOTO = 5 * 1024 * 1024
+SPEAKER_PHOTO_SIZE = 800
+SPEAKER_PHOTO_FORMATS = {"JPEG", "PNG"}
 
 
 class PosterTidakValid(Exception):
@@ -465,20 +471,61 @@ def speaker_list():
                            pages=(total + 9) // 10)
 
 
+def _save_speaker_photo(data):
+    """Validasi, potong persegi, kecilkan, lalu simpan foto narasumber sebagai JPEG."""
+    if len(data) > MAX_SPEAKER_PHOTO:
+        raise PosterTidakValid(_t("msg_photo_too_large"))
+    try:
+        with Image.open(BytesIO(data)) as image:
+            if image.format not in SPEAKER_PHOTO_FORMATS:
+                raise PosterTidakValid(_t("msg_upload_format"))
+            image.load()
+            width, height = image.size
+            side = min(width, height)
+            left = (width - side) // 2
+            top = (height - side) // 2
+            square = image.crop((left, top, left + side, top + side))
+            if square.mode in ("RGBA", "LA", "P"):
+                square = square.convert("RGBA")
+                background = Image.new("RGB", square.size, (255, 255, 255))
+                background.paste(square, mask=square.split()[-1])
+                square = background
+            else:
+                square = square.convert("RGB")
+            if square.width > SPEAKER_PHOTO_SIZE:
+                square = square.resize((SPEAKER_PHOTO_SIZE, SPEAKER_PHOTO_SIZE), Image.LANCZOS)
+            PHOTO_DIR.mkdir(parents=True, exist_ok=True)
+            filename = uuid4().hex + ".jpg"
+            square.save(PHOTO_DIR / filename, "JPEG", quality=88, optimize=True)
+    except PosterTidakValid:
+        raise
+    except (UnidentifiedImageError, OSError, ValueError):
+        raise PosterTidakValid(_t("msg_upload_format"))
+    return filename
+
+
+def _photo_from_crop():
+    """Foto hasil penyesuaian di browser (data URL) untuk peramban tanpa DataTransfer."""
+    raw = request.form.get("foto_data", "").strip()
+    if not raw:
+        return None
+    header, separator, payload = raw.partition(",")
+    if not separator or not header.startswith("data:image/"):
+        raise PosterTidakValid(_t("msg_upload_format"))
+    try:
+        return _save_speaker_photo(base64.b64decode(payload, validate=True))
+    except (binascii.Error, ValueError):
+        raise PosterTidakValid(_t("msg_upload_format"))
+
+
 def photo_from_form(previous=None):
+    cropped = _photo_from_crop()
+    if cropped:
+        return cropped
     photo = request.files.get("foto")
     if not photo or not photo.filename:
         return previous
-    # Header diperiksa agar file dengan ekstensi palsu tidak langsung diterima.
-    header = photo.stream.read(12)
-    photo.stream.seek(0)
-    ext = ".png" if header.startswith(b"\x89PNG\r\n\x1a\n") else ".jpg" if header.startswith(b"\xff\xd8\xff") else None
-    if ext is None or not photo.filename.lower().endswith((".jpg", ".jpeg", ".png")):
-        raise PosterTidakValid(_t("msg_upload_format"))
-    PHOTO_DIR.mkdir(parents=True, exist_ok=True)
-    filename = uuid4().hex + ext
-    photo.save(PHOTO_DIR / filename)
-    return filename
+    return _save_speaker_photo(photo.read())
 
 
 def speaker_form(previous=None):

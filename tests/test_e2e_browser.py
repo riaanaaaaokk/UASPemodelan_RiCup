@@ -6,7 +6,10 @@ seperti yang dialami admin. Dilewati otomatis bila Playwright tidak terpasang.
 """
 import logging
 import os
+import shutil
+import tempfile
 from datetime import datetime
+from pathlib import Path
 import threading
 import unittest
 
@@ -16,7 +19,10 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.serving import make_server
 
 import app as app_module
+from routes.master import PHOTO_DIR
 from tests.support import Harness, demo_data
+
+from PIL import Image
 
 try:
     from playwright.sync_api import sync_playwright
@@ -527,6 +533,93 @@ class QualityBrowserTests(BrowserTestCase):
         self.assertEqual(report["emptyButtons"], 0)
         self.assertTrue(report["lang"])
         self.assertTrue(report["hasSkipLink"])
+
+
+class SpeakerPhotoCropBrowserTests(BrowserTestCase):
+    """Form narasumber: pratinjau gambar, penyesuaian bingkai, dan hasil kiriman."""
+
+    def make_image(self):
+        directory = Path(tempfile.mkdtemp())
+        path = directory / "narasumber.png"
+        image = Image.new("RGB", (1200, 800), (210, 40, 40))
+        image.paste((30, 60, 210), (720, 0, 1200, 800))
+        image.save(path)
+        self.addCleanup(lambda: self._cleanup_directory(directory))
+        return path
+
+    @staticmethod
+    def _cleanup_directory(directory):
+        if directory.exists():
+            shutil.rmtree(directory, ignore_errors=True)
+
+    def test_crop_preview_follows_the_file_and_is_submitted(self):
+        self.open_page("/admin/speakers/new")
+        widget = self.page.locator("[data-crop-widget]")
+        self.assertFalse(widget.is_visible())
+        self.assertTrue(self.page.locator("[data-crop-empty]").is_visible())
+
+        self.page.set_input_files("[data-crop-input]", self.make_image())
+        self.page.wait_for_selector("[data-crop-widget]:not([hidden])", state="visible")
+        self.assertTrue(widget.is_visible())
+        self.assertFalse(self.page.locator("[data-crop-empty]").is_visible())
+
+        colours = self.page.eval_on_selector("[data-crop-canvas]", """node => {
+          const data = node.getContext('2d').getImageData(0, 0, node.width, node.height).data;
+          const seen = new Set();
+          for (let i = 0; i < data.length; i += 4000) {
+            seen.add(`${data[i]},${data[i + 1]},${data[i + 2]}`);
+          }
+          return seen.size;
+        }""")
+        self.assertGreater(colours, 1, "kanvas pratinjau tidak menggambar gambar")
+
+        self.page.locator("[data-crop-zoom]").fill("300")
+        stage = self.page.locator("[data-crop-stage]")
+        box = stage.bounding_box()
+        self.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        self.page.mouse.down()
+        self.page.mouse.move(box["x"] + box["width"] * 1.6, box["y"] + box["height"] / 2, steps=8)
+        self.page.mouse.up()
+
+        self.page.fill('input[name="nama"]', "Narasumber Potong")
+        self.page.fill('input[name="institusi"]', "FST")
+        self.page.click('button[type="submit"]')
+        self.page.wait_for_url(lambda url: url.split("?")[0].endswith("/admin/speakers"))
+        self.assertEqual(self.page.url, self.base_url + "/admin/speakers")
+
+        speaker = self.harness.db("speakers").find_one({"nama": "Narasumber Potong"})
+        self.assertIsNotNone(speaker)
+        self.assertTrue(speaker["foto"].endswith(".jpg"))
+        stored = PHOTO_DIR / speaker["foto"]
+        self.addCleanup(stored.unlink, missing_ok=True)
+        with Image.open(stored) as saved:
+            self.assertEqual(saved.size, (800, 800))
+            red, _, blue = saved.convert("RGB").getpixel((400, 400))
+        self.assertGreater(red, blue, "posisi potongan tidak mengikuti geseran pengguna")
+
+    def test_non_image_file_is_rejected_by_the_chooser(self):
+        self.open_page("/admin/speakers/new")
+        directory = Path(tempfile.mkdtemp())
+        self.addCleanup(self._cleanup_directory, directory)
+        document = directory / "catatan.txt"
+        document.write_text("bukan gambar", encoding="utf-8")
+
+        self.assertEqual(
+            self.page.get_attribute("[data-crop-input]", "accept"),
+            ".jpg,.jpeg,.png,image/jpeg,image/png",
+        )
+
+        dialogs = []
+        self.page.on("dialog", lambda dialog: (dialogs.append(dialog.message), dialog.accept()))
+        self.page.set_input_files("[data-crop-input]", document)
+        self.page.wait_for_timeout(300)
+
+        self.assertEqual(dialogs, ["Pilih berkas gambar JPG atau PNG."])
+        self.assertFalse(self.page.locator("[data-crop-widget]").is_visible())
+        self.assertTrue(self.page.locator("[data-crop-empty]").is_visible())
+        self.assertEqual(self.page.locator("[data-crop-filename]").text_content(),
+                         "Belum ada gambar dipilih")
+        self.assertEqual(self.page.locator("[data-crop-input]").evaluate("node => node.files.length"), 0)
 
 
 if __name__ == "__main__":

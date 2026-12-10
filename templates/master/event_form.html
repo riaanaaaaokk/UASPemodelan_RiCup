@@ -19,7 +19,7 @@
   <label>{{ t('Biaya (Rp)') }} <input type="number" min="0" name="biaya" required value="{{ item.biaya if item else '0' }}"></label>
   <label>{{ t('Kuota peserta') }} <input type="number" min="0" name="kuota" value="{{ item.kuota if item and item.kuota else '' }}"><small class="hint">{{ t('Kosongkan atau isi 0 jika tanpa batas.') }}</small></label>
   <label>{{ t('Batas waktu bayar') }} <input type="date" name="batas_bayar" value="{{ item.batas_bayar if item and item.batas_bayar else '' }}"><small class="hint">{{ t('Untuk kegiatan berbayar. Kosongkan jika tidak ada.') }}</small></label>
-  <label>{{ t('event_poster_label') }} <input type="file" name="poster" accept="image/jpeg,image/png,image/webp"><small class="hint">{{ t('event_poster_optional') }}</small></label>
+  <label>{{ t('event_poster_label') }} <input type="file" name="poster" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"><small class="hint">{{ t('event_poster_optional') }}</small></label>
   {% if item and item.poster %}<img class="event-form__poster form__full" src="{{ url_for('static', filename='uploads/events/' ~ item.poster) }}" alt="{{ t('poster_alt') }}: {{ item.judul }}">{% endif %}
   <div class="form__actions"><button>{{ t('Simpan') if item else t('Tambah') }}</button></div>
 </form>

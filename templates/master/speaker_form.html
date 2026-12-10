@@ -1,13 +1,293 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ t('edit_speaker') if item else t('create_speaker') }}</h1>
-<form method="post" enctype="multipart/form-data" class="form">
-<label>{{ t('Nama') }} <input name="nama" required value="{{ item.nama if item else '' }}"></label>
-<label>{{ t('speaker_photo') }} <input type="file" name="foto" accept="image/jpeg,image/png"></label>
-{% if item and item.foto %}<img class="avatar" src="{{ url_for('static', filename='uploads/speakers/' + item.foto) }}" alt="Foto {{ item.nama }}">{% endif %}
-<label>{{ t('Institusi') }} <input name="institusi" value="{{ item.institusi if item else '' }}"></label>
-<label>{{ t('Jabatan') }} <input name="jabatan" value="{{ item.jabatan if item else '' }}"></label>
-<label>{{ t('Profil singkat') }} <textarea name="profil">{{ item.profil if item else '' }}</textarea></label>
-<button>{{ t('Simpan') if item else t('Tambah') }}</button>
+<div class="page-head page-head--centered">
+  <div>
+    <h1>{{ t('edit_speaker') if item else t('create_speaker') }}</h1>
+    <p class="page-head__sub">{{ t('speaker_form_sub') }}</p>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="form form--speaker" data-speaker-crop
+      data-photo-too-large="{{ t('msg_photo_too_large') }}"
+      data-photo-format="{{ t('msg_photo_format') }}">
+  <section class="form-card" aria-labelledby="speaker-identity-title">
+    <h2 id="speaker-identity-title">{{ t('speaker_identity_card') }}</h2>
+    <p class="hint">{{ t('speaker_identity_hint') }}</p>
+    <div class="form-card__fields">
+      <label>{{ t('Nama') }} <input name="nama" required value="{{ item.nama if item else '' }}" autocomplete="name"></label>
+      <label>{{ t('Institusi') }} <input name="institusi" value="{{ item.institusi if item else '' }}"></label>
+      <label>{{ t('Jabatan') }} <input name="jabatan" value="{{ item.jabatan if item else '' }}"></label>
+      <label>{{ t('Profil singkat') }} <textarea name="profil">{{ item.profil if item else '' }}</textarea><small class="hint">{{ t('speaker_profile_hint') }}</small></label>
+    </div>
+  </section>
+
+  <section class="form-card form-card--photo" aria-labelledby="speaker-photo-title">
+    <h2 id="speaker-photo-title">{{ t('speaker_photo_card') }}</h2>
+    <p class="hint">{{ t('speaker_photo_hint') }}</p>
+
+    <div class="speaker-photo__chooser">
+      <div class="speaker-photo__pick-row">
+        <input class="speaker-photo__file" id="speaker-photo-input" type="file" name="foto"
+               accept=".jpg,.jpeg,.png,image/jpeg,image/png" data-crop-input aria-describedby="speaker-photo-hint">
+        <label class="btn btn--outline" for="speaker-photo-input">{{ t('speaker_photo_choose') }}</label>
+        <span class="hint speaker-photo__name" data-crop-filename>{{ t('speaker_photo_none') }}</span>
+      </div>
+      <small class="hint" id="speaker-photo-hint">{{ t('speaker_photo') }}</small>
+    </div>
+    <input type="hidden" name="foto_data" value="" data-crop-data>
+
+    <div class="speaker-crop" data-crop-widget hidden>
+      <div class="speaker-crop__stage" data-crop-stage tabindex="0" role="application"
+           aria-label="{{ t('speaker_crop_stage_label') }}" aria-describedby="speaker-crop-hint">
+        <canvas width="512" height="512" data-crop-canvas></canvas>
+        <span class="speaker-crop__guide" aria-hidden="true"></span>
+      </div>
+      <p class="hint speaker-crop__hint" id="speaker-crop-hint">{{ t('speaker_crop_hint') }}</p>
+      <div class="speaker-crop__controls">
+        <label class="speaker-crop__zoom">{{ t('speaker_crop_zoom') }}
+          <input type="range" min="100" max="300" step="5" value="100" data-crop-zoom>
+        </label>
+        <button type="button" class="btn btn--outline btn--small" data-crop-reset>{{ t('speaker_crop_reset') }}</button>
+      </div>
+      <div class="speaker-crop__preview">
+        <canvas width="88" height="88" data-crop-avatar aria-hidden="true"></canvas>
+        <div>
+          <strong>{{ t('speaker_photo_preview_title') }}</strong>
+          <span class="hint">{{ t('speaker_photo_preview_hint') }}</span>
+        </div>
+      </div>
+    </div>
+
+    <p class="speaker-photo__empty hint" data-crop-empty>{{ t('speaker_photo_empty') }}</p>
+
+    {% if item and item.foto %}
+    <div class="speaker-photo__current">
+      <img class="avatar" src="{{ url_for('static', filename='uploads/speakers/' + item.foto) }}" alt="{{ t('Foto') }} {{ item.nama }}">
+      <div>
+        <strong>{{ t('speaker_photo_current') }}</strong>
+        <span class="hint">{{ t('speaker_photo_replace_hint') }}</span>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  <div class="form__actions">
+    <a class="btn btn--outline" href="{{ url_for('master.speaker_list') }}">{{ t('speaker_form_cancel') }}</a>
+    <button type="submit">{{ t('Simpan') if item else t('Tambah') }}</button>
+  </div>
 </form>
+
+<script>
+(function () {
+  var form = document.querySelector('[data-speaker-crop]');
+  if (!form) return;
+  var input = form.querySelector('[data-crop-input]');
+  var hidden = form.querySelector('[data-crop-data]');
+  var widget = form.querySelector('[data-crop-widget]');
+  var empty = form.querySelector('[data-crop-empty]');
+  var stage = form.querySelector('[data-crop-stage]');
+  var canvas = form.querySelector('[data-crop-canvas]');
+  var avatar = form.querySelector('[data-crop-avatar]');
+  var zoom = form.querySelector('[data-crop-zoom]');
+  var resetButton = form.querySelector('[data-crop-reset]');
+  var fileName = form.querySelector('[data-crop-filename]');
+  var fileNameDefault = fileName ? fileName.textContent : '';
+  if (!input || !canvas || !canvas.getContext) return;
+
+  var context = canvas.getContext('2d');
+  var avatarContext = avatar ? avatar.getContext('2d') : null;
+  var size = canvas.width;
+  var image = null;
+  var objectUrl = null;
+  var zoomFactor = 1;
+  var offsetX = 0;
+  var offsetY = 0;
+  var pointer = null;
+
+  function baseScale() {
+    return Math.max(size / image.naturalWidth, size / image.naturalHeight);
+  }
+
+  function clampOffsets() {
+    var scale = baseScale() * zoomFactor;
+    var width = image.naturalWidth * scale;
+    var height = image.naturalHeight * scale;
+    offsetX = Math.min(0, Math.max(size - width, offsetX));
+    offsetY = Math.min(0, Math.max(size - height, offsetY));
+  }
+
+  function paint() {
+    var scale = baseScale() * zoomFactor;
+    var width = image.naturalWidth * scale;
+    var height = image.naturalHeight * scale;
+    context.clearRect(0, 0, size, size);
+    context.drawImage(image, offsetX, offsetY, width, height);
+
+    if (!avatarContext) return;
+    var ratio = avatar.width / size;
+    avatarContext.clearRect(0, 0, avatar.width, avatar.height);
+    avatarContext.drawImage(image, offsetX * ratio, offsetY * ratio, width * ratio, height * ratio);
+  }
+
+  function update() {
+    if (!image) return;
+    clampOffsets();
+    paint();
+  }
+
+  function showWidget(visible) {
+    widget.hidden = !visible;
+    empty.hidden = visible;
+  }
+
+  function resetView() {
+    if (!image) return;
+    zoomFactor = 1;
+    zoom.value = '100';
+    var scale = baseScale();
+    offsetX = (size - image.naturalWidth * scale) / 2;
+    offsetY = (size - image.naturalHeight * scale) / 2;
+    update();
+  }
+
+  function allowedFile(file) {
+    var name = (file.name || '').toLowerCase();
+    if (!/\.(jpe?g|png)$/.test(name)) return false;
+    return !file.type || file.type === 'image/jpeg' || file.type === 'image/png';
+  }
+
+  function rejectPhoto(message) {
+    window.alert(message);
+    input.value = '';
+    hidden.value = '';
+    showWidget(false);
+    image = null;
+    if (avatarContext) avatarContext.clearRect(0, 0, avatar.width, avatar.height);
+    if (fileName) fileName.textContent = fileNameDefault;
+  }
+
+  function loadFile(file) {
+    if (!file) return;
+    var limit = 5 * 1024 * 1024;
+    if (!allowedFile(file)) {
+      rejectPhoto(form.getAttribute('data-photo-format'));
+      return;
+    }
+    if (file.size > limit) {
+      rejectPhoto(form.getAttribute('data-photo-too-large'));
+      return;
+    }
+    if (fileName) {
+      fileName.textContent = file.name + ' · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB';
+    }
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = URL.createObjectURL(file);
+    var picture = new Image();
+    picture.onload = function () {
+      image = picture;
+      showWidget(true);
+      resetView();
+    };
+    picture.onerror = function () {
+      URL.revokeObjectURL(objectUrl);
+      objectUrl = null;
+      showWidget(false);
+    };
+    picture.src = objectUrl;
+  }
+
+  function zoomTo(value) {
+    if (!image) return;
+    var centerX = (size / 2 - offsetX) / (baseScale() * zoomFactor);
+    var centerY = (size / 2 - offsetY) / (baseScale() * zoomFactor);
+    zoomFactor = Math.min(3, Math.max(1, value));
+    zoom.value = String(Math.round(zoomFactor * 100));
+    var scale = baseScale() * zoomFactor;
+    offsetX = size / 2 - centerX * scale;
+    offsetY = size / 2 - centerY * scale;
+    update();
+  }
+
+  input.addEventListener('change', function () { loadFile(input.files && input.files[0]); });
+  zoom.addEventListener('input', function () { zoomTo(Number(zoom.value) / 100); });
+  resetButton.addEventListener('click', resetView);
+
+  stage.addEventListener('pointerdown', function (event) {
+    if (!image) return;
+    pointer = { x: event.clientX, y: event.clientY, left: offsetX, top: offsetY, id: event.pointerId };
+    stage.setPointerCapture(event.pointerId);
+    stage.classList.add('is-dragging');
+  });
+  stage.addEventListener('pointermove', function (event) {
+    if (!pointer || pointer.id !== event.pointerId) return;
+    var factor = size / stage.clientWidth;
+    offsetX = pointer.left + (event.clientX - pointer.x) * factor;
+    offsetY = pointer.top + (event.clientY - pointer.y) * factor;
+    update();
+  });
+  function endDrag(event) {
+    if (!pointer) return;
+    if (stage.hasPointerCapture(pointer.id)) stage.releasePointerCapture(pointer.id);
+    pointer = null;
+    stage.classList.remove('is-dragging');
+  }
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+
+  stage.addEventListener('keydown', function (event) {
+    if (!image) return;
+    var step = event.shiftKey ? 40 : 12;
+    var handled = true;
+    switch (event.key) {
+      case 'ArrowLeft': offsetX -= step; break;
+      case 'ArrowRight': offsetX += step; break;
+      case 'ArrowUp': offsetY -= step; break;
+      case 'ArrowDown': offsetY += step; break;
+      case '+': case '=': zoomTo(zoomFactor + 0.1); break;
+      case '-': zoomTo(zoomFactor - 0.1); break;
+      default: handled = false;
+    }
+    if (!handled) return;
+    event.preventDefault();
+    update();
+  });
+
+  var prepared = false;
+  form.addEventListener('submit', function (event) {
+    if (!image || prepared) return;
+    event.preventDefault();
+    var output = document.createElement('canvas');
+    output.width = output.height = 800;
+    var scale = baseScale() * zoomFactor;
+    var ratio = output.width / size;
+    output.getContext('2d').drawImage(image, offsetX * ratio, offsetY * ratio,
+      image.naturalWidth * scale * ratio, image.naturalHeight * scale * ratio);
+
+    function send() {
+      prepared = true;
+      if (form.requestSubmit) {
+        form.requestSubmit();
+      } else {
+        form.submit();
+      }
+    }
+
+    if (typeof DataTransfer === 'function') {
+      output.toBlob(function (blob) {
+        if (blob) {
+          var transfer = new DataTransfer();
+          transfer.items.add(new File([blob], 'foto-narasumber.png', { type: 'image/png' }));
+          input.files = transfer.files;
+          hidden.value = '';
+        }
+        send();
+      }, 'image/png');
+      return;
+    }
+    // Peramban tanpa DataTransfer: kirim hasil potongan sebagai data URL.
+    hidden.value = output.toDataURL('image/png');
+    send();
+  });
+})();
+</script>
 {% endblock %}

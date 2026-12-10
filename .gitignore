@@ -47,3 +47,6 @@ backups/
 
 # Status server lokal
 .server.pid
+
+# Tangkapan layar kerja (referensi & verifikasi)
+shots/
