@@ -1,8 +1,40 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ t('Kategori kegiatan') }}</h1>
-<form method="post" action="{{ url_for('master.category_add') }}" class="inline"><label>{{ t('Nama kategori') }} <input name="nama" required></label><button>{{ t('Tambah') }}</button></form>
-<table><thead><tr><th>{{ t('Nama') }}</th><th>{{ t('Tindakan') }}</th></tr></thead><tbody>
-{% for item in items %}<tr><td><form class="inline" method="post" action="{{ url_for('master.category_edit', category_id=item._id) }}"><input name="nama" value="{{ item.nama }}" required><button>{{ t('Simpan') }}</button></form></td><td><form method="post" action="{{ url_for('master.category_delete', category_id=item._id) }}" onsubmit="return confirm({{ t('Hapus kategori?')|tojson }})"><button>{{ t('Hapus') }}</button></form></td></tr>{% endfor %}
-</tbody></table>
+<div class="page-head">
+  <div>
+    <h1>{{ t('Kategori kegiatan') }}</h1>
+    <p class="page-head__sub">{{ t('categories_page_sub') }}</p>
+  </div>
+</div>
+
+<div class="panel-card">
+  <h2>{{ t('Tambah kategori') }}</h2>
+  <form method="post" action="{{ url_for('master.category_add') }}" class="inline-form">
+    <label class="inline-form__field">{{ t('Nama kategori') }} <input name="nama" required placeholder="{{ t('ph_category_name') }}"></label>
+    <button type="submit" class="btn">{{ t('Tambah') }}</button>
+  </form>
+</div>
+
+<div class="table-scroll">
+  <table class="data-table">
+    <thead><tr><th>{{ t('Nama') }}</th><th class="data-table__actions-head">{{ t('Tindakan') }}</th></tr></thead>
+    <tbody>
+    {% for item in items %}
+    <tr>
+      <td>
+        <form class="inline-form inline-form--row" method="post" action="{{ url_for('master.category_edit', category_id=item._id) }}">
+          <input name="nama" value="{{ item.nama }}" required aria-label="{{ t('Nama kategori') }}">
+          <button type="submit" class="btn btn--ghost btn--sm">{{ t('Simpan') }}</button>
+        </form>
+      </td>
+      <td class="data-table__actions">
+        <form method="post" action="{{ url_for('master.category_delete', category_id=item._id) }}" onsubmit="return confirm({{ t('Hapus kategori?')|tojson }})">
+          <button type="submit" class="btn btn--danger btn--sm">{{ t('Hapus') }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endblock %}

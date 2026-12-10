@@ -36,3 +36,7 @@ static/uploads/*
 Thumbs.db
 desktop.ini
 .DS_Store
+
+graphify-out/  # keluaran knowledge graph (alat lokal)
+.tmp-shots/  # tangkapan layar & probe audit
+.impeccable/  # simpanan audit lokal Impeccable

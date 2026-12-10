@@ -11,7 +11,7 @@
   {% set event = group.event %}
   {# Kegiatan tertutup secara bawaan: hanya nama + angka yang perlu tindakan.
      Buka dengan klik header (tanpa pindah halaman). #}
-  <details class="panel-card event-accordion" data-group="{{ event._id }}">
+  <details class="panel-card event-accordion" data-group="{{ event._id }}" open>
     <summary class="event-accordion__summary">
       <span class="event-accordion__chevron" aria-hidden="true">
         <svg viewBox="0 0 24 24" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
@@ -61,13 +61,12 @@
             {% set can_issue = item.status == 'diterima' and item._id in lookup.attendance %}
             {% set certificate_issued = item._id in lookup.certificates %}
             {% set pending_certificate = lookup.pending_certificates.get(item._id) %}
-            <tr data-collapse-item>
-              <td>{{ person.nama if person else '-' }}<br><span class="hint">{{ person.email if person else '' }}</span></td>
-              <td>{{ item.tanggal_daftar|waktu }}</td>
-              <td>
+            <tr>
+              <td data-label="{{ t('Peserta') }}">{{ person.nama if person else '-' }}<br><span class="hint">{{ person.email if person else '' }}</span></td>
+              <td data-label="{{ t('Tanggal daftar') }}">{{ item.tanggal_daftar|waktu }}</td>
+              <td data-label="{{ t('Status') }}">
                 <span class="badge badge--{{ {'diterima':'success','ditolak':'danger','menunggu':'warn'}.get(item.status,'') }}">{{ display_label(item.status) }}</span>
-                {% if item.status == 'menunggu' %}
-                <div class="registration-actions">
+                <div class="registration-actions" id="status-actions-{{ item._id }}">
                   <form method="post" action="{{ url_for('participants.set_status', registration_id=item._id) }}">
                     <input type="hidden" name="status" value="diterima"><input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
                     <button class="btn--success">{{ t('registration_accept') }}</button>
@@ -76,22 +75,10 @@
                     <input type="hidden" name="status" value="ditolak"><input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
                     <button class="btn--danger">{{ t('registration_reject') }}</button>
                   </form>
+                  <span class="registration-current">{% if item.status == 'diterima' %}{{ t('registration_state_accepted') }}{% elif item.status == 'ditolak' %}{{ t('registration_state_rejected') }}{% endif %}</span>
                 </div>
-                {% else %}
-                <button class="registration-edit-toggle" type="button" aria-expanded="false" aria-controls="status-actions-{{ item._id }}">{{ t('Ubah') }}</button>
-                <div class="registration-actions registration-actions__edit registration-edit-panel" id="status-actions-{{ item._id }}" hidden>
-                  <form method="post" action="{{ url_for('participants.set_status', registration_id=item._id) }}">
-                    <input type="hidden" name="status" value="diterima"><input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
-                    <button class="btn--success">{{ t('registration_accept') }}</button>
-                  </form>
-                  <form method="post" action="{{ url_for('participants.set_status', registration_id=item._id) }}">
-                    <input type="hidden" name="status" value="ditolak"><input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
-                    <button class="btn--danger">{{ t('registration_reject') }}</button>
-                  </form>
-                </div>
-                {% endif %}
               </td>
-              <td>
+              <td data-label="{{ t('certificate_status_column') }}">
                 {% if certificate_issued %}
                   <span class="badge badge--success">{{ t('certificate_status_issued') }}</span>
                 {% elif pending_certificate %}
@@ -102,28 +89,28 @@
                   <span class="hint">—</span>
                 {% endif %}
               </td>
-              <td>
+              <td data-label="{{ t('certificate_column') }}">
                 {% if item.status != 'menunggu' %}
                 {% if can_issue %}
                   {% if pending_certificate %}<p class="hint">{{ t('certificate_staged') }} {{ pending_certificate.nama_file }}</p>{% endif %}
                   {% if certificate_issued and not pending_certificate %}
-                  <button class="certificate-replace-toggle" type="button" aria-expanded="false" aria-controls="certificate-upload-panel-{{ item._id }}">{{ t('certificate_replace') }}</button>
+                  <p class="hint">{{ t('certificate_replace_hint') }}</p>
                   {% endif %}
-                  <div class="certificate-upload-panel registration-edit-panel" id="certificate-upload-panel-{{ item._id }}" {% if certificate_issued and not pending_certificate %}hidden{% endif %}>
+                  <div class="certificate-upload-panel registration-edit-panel" id="certificate-upload-panel-{{ item._id }}">
                     <form method="post" enctype="multipart/form-data" action="{{ url_for('documents.upload_certificate', registration_id=item._id) }}" class="certificate-upload">
                       <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
-                      <label class="certificate-upload__label"><input type="file" name="sertifikat" accept="application/pdf,.pdf" required onchange="this.form.requestSubmit()"><span>{{ t('certificate_upload_label') }}</span></label>
-                      <button class="sr-only">{{ t('Unggah sertifikat PDF') }}</button>
+                      <label class="certificate-upload__label"><input type="file" name="sertifikat" accept="application/pdf,.pdf" required><span>{{ t('certificate_upload_label') }}</span></label>
+                      <button type="submit" class="btn btn--ghost btn--sm">{{ t('Unggah sertifikat PDF') }}</button>
                     </form>
                     <form method="post" action="{{ url_for('documents.issue_certificate', registration_id=item._id) }}" class="certificate-publish">
                       <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
-                      <button>{{ t('Terbitkan sertifikat') }}</button>
+                      <button type="submit" class="btn btn--sm">{{ t('Terbitkan sertifikat') }}</button>
                     </form>
                     {% if not pending_certificate %}<p class="hint">{{ t('certificate_auto_hint') }}</p>{% endif %}
                   </div>
                 {% elif item.status == 'diterima' %}
                   <p class="hint">{{ t('registration_checkin_required') }}</p>
-                  <button class="certificate-locked" type="button" disabled>{{ t('Terbitkan sertifikat') }}</button>
+                  <button class="certificate-locked btn btn--sm" type="button" disabled title="{{ t('registration_checkin_required') }}">{{ t('Terbitkan sertifikat') }}</button>
                 {% endif %}
                 {% endif %}
               </td>
@@ -146,14 +133,4 @@
   <div class="panel-card"><p class="hint">{{ t('registrations_no_events') }}</p></div>
 {% endfor %}
 
-<script>
-  document.querySelectorAll('.registration-edit-toggle, .certificate-replace-toggle').forEach(function (button) {
-    button.addEventListener('click', function () {
-      var actions = document.getElementById(button.getAttribute('aria-controls'));
-      if (!actions) return;
-      actions.hidden = !actions.hidden;
-      button.setAttribute('aria-expanded', actions.hidden ? 'false' : 'true');
-    });
-  });
-</script>
 {% endblock %}

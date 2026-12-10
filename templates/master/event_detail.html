@@ -10,7 +10,7 @@
        alt="{{ t('poster_alt') }}: {{ event.judul }}">
   {% endif %}
   <div class="event-detail__hero-body">
-  <p class="eyebrow">{{ display_label(event.jenis) }} · {{ category.nama if category else '-' }}</p>
+  <p class="event-detail__kind">{{ display_label(event.jenis) }}{% if category %} · {{ category.nama }}{% endif %}</p>
   <h1>{{ event.judul }}</h1>
   {% if event.tema %}<p class="event-detail__theme"><strong>{{ t('Tema') }}:</strong> {{ event.tema }}</p>{% endif %}
   {% if event.deskripsi %}<p class="lead">{{ event.deskripsi }}</p>{% endif %}
@@ -29,7 +29,8 @@
     <a class="btn btn--outline" href="{{ url_for('reports.report', event_id=event._id) }}">{{ t('Laporan peserta') }}</a>
     <a class="btn btn--outline" href="{{ url_for('materials.index', event_id=event._id) }}">{{ t('Materi narasumber') }}</a>
     <form class="event-delete" method="post" action="{{ url_for('master.event_delete', event_id=event._id) }}" onsubmit="return confirm({{ t('Hapus kegiatan ini?')|tojson }})">
-      <button class="btn--danger">{{ t('Hapus kegiatan') }}</button>
+      <button class="btn btn--danger btn--sm">{{ t('Hapus kegiatan') }}</button>
+      <span class="event-delete__note">{{ t('Riwayat peserta tetap disimpan.') }}</span>
     </form>
     {% if event.get('kuota', 0) > 0 %}<p class="hint">{{ t('Kapasitas peserta:') }} {{ event.jumlah_pendaftar }} / {{ event.kuota }}</p>{% endif %}
   </div>

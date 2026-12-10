@@ -1,2 +1,40 @@
 {% extends "base.html" %}
-{% block content %}<h1>{{ t('Laporan peserta') }}: {{ event.judul }}</h1><p>{{ t('Total') }}: {{ rows|length }} · {{ t('Menunggu') }}: {{ statuses.menunggu }} · {{ t('Diterima') }}: {{ statuses.diterima }} · {{ t('Ditolak') }}: {{ statuses.ditolak }}</p><p><a href="{{ url_for('reports.export', event_id=event._id) }}">{{ t('Ekspor Excel') }}</a> <button type="button" onclick="window.print()">{{ t('Cetak laporan') }}</button></p><div class="table-scroll"><table><thead><tr><th>{{ t('Nama') }}</th><th>{{ t('NIM/NIP') }}</th><th>Email</th><th>{{ t('Status') }}</th></tr></thead><tbody>{% for reg, user in rows %}<tr><td>{{ user.nama if user else '-' }}</td><td>{{ user.nim_nip if user else '-' }}</td><td>{{ user.email if user else '-' }}</td><td>{{ display_label(reg.status) }}</td></tr>{% else %}<tr><td colspan="4">{{ t('Belum ada pendaftar.') }}</td></tr>{% endfor %}</tbody></table></div>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ t('Laporan peserta') }}: {{ event.judul }}</h1>
+    <p class="page-head__sub">{{ event.tanggal }}{% if event.lokasi %} · {{ event.lokasi }}{% endif %}</p>
+  </div>
+  <div class="report-toolbar">
+    <a class="btn btn--ghost" href="{{ url_for('reports.export', event_id=event._id) }}">{{ t('Ekspor Excel') }}</a>
+    <button type="button" class="btn" onclick="window.print()">{{ t('Cetak laporan') }}</button>
+  </div>
+</div>
+
+<div class="report-summary">
+  <span class="status-pill"><strong>{{ rows|length }}</strong> {{ t('pendaftar') }}</span>
+  <span class="status-pill status-pill--ok"><strong>{{ statuses.diterima }}</strong> {{ t('diterima_short') }}</span>
+  <span class="status-pill status-pill--wait"><strong>{{ statuses.menunggu }}</strong> {{ t('menunggu_short') }}</span>
+  <span class="status-pill"><strong>{{ statuses.ditolak }}</strong> {{ t('ditolak_short') }}</span>
+</div>
+
+<div class="table-scroll">
+  <table>
+    <thead>
+      <tr><th>{{ t('Nama') }}</th><th>{{ t('NIM/NIP') }}</th><th>Email</th><th>{{ t('Status') }}</th></tr>
+    </thead>
+    <tbody>
+      {% for reg, user in rows %}
+      <tr>
+        <td><strong>{{ user.nama if user else '-' }}</strong></td>
+        <td>{{ user.nim_nip if user else '-' }}</td>
+        <td>{{ user.email if user else '-' }}</td>
+        <td><span class="badge {{ 'badge--success' if reg.status == 'diterima' else ('badge--danger' if reg.status == 'ditolak' else 'badge--warn') }}">{{ display_label(reg.status) }}</span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="hint">{{ t('Belum ada pendaftar.') }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

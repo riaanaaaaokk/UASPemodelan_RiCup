@@ -59,7 +59,7 @@
         <tbody data-collapse-list data-preview="{{ group.preview }}">
           {% for item in group.rows %}
           {% set reg = registrations.get(item.registration_id) %}
-          <tr data-collapse-item>
+          <tr>
             <td>{{ users[reg.user_id].nama if reg and reg.user_id in users else '-' }}
               <br><span class="hint">{{ users[reg.user_id].email if reg and reg.user_id in users else '' }}</span>
             </td>

@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ t('edit_event') if item else t('create_event') }}</h1>
+<div class="page-head page-head--centered">
+  <div>
+    <h1>{{ t('edit_event') if item else t('create_event') }}</h1>
+    <p class="page-head__sub">{{ t('event_form_sub') }}</p>
+  </div>
+</div>
 <form method="post" class="form form--two-col" enctype="multipart/form-data">
   <label>{{ t('Judul') }} <input name="judul" required value="{{ item.judul if item else '' }}"></label>
   <label>{{ t('Tema') }} <input name="tema" value="{{ item.tema if item else '' }}"></label>

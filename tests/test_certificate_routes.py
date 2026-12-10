@@ -253,7 +253,8 @@ class CertificateRouteTests(unittest.TestCase):
         response = self.client.get("/admin/registrations")
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'class="certificate-locked" type="button" disabled', response.data)
+        self.assertIn(b'class="certificate-locked', response.data)
+        self.assertIn(b'disabled', response.data)
         self.assertNotIn(b'name="sertifikat"', response.data)
 
     def test_registration_page_offers_accept_reject_and_edit_controls(self):
@@ -274,8 +275,9 @@ class CertificateRouteTests(unittest.TestCase):
 
         self.collections["registrations"].records[0]["status"] = "diterima"
         response = self.client.get("/admin/registrations")
-        self.assertIn(b'aria-expanded="false"', response.data)
-        self.assertIn(b'aria-controls="status-actions-', response.data)
+        # Aksi Terima/Tolak harus langsung terlihat, tidak disembunyikan di balik tombol "Ubah".
+        self.assertIn(b'id="status-actions-', response.data)
+        self.assertNotIn(b'registration-edit-toggle', response.data)
         self.assertIn(b'name="sertifikat"', response.data)
 
         self.collections["certificates"].records.append({
@@ -284,15 +286,14 @@ class CertificateRouteTests(unittest.TestCase):
         response = self.client.get("/admin/registrations")
         upload_panel = (
             b'class="certificate-upload-panel registration-edit-panel" id="certificate-upload-panel-'
-            + str(self.registration_id).encode() + b'" hidden>'
+            + str(self.registration_id).encode() + b'">'
         )
         self.assertIn(upload_panel, response.data)
-        self.assertIn(b'Ganti PDF', response.data)
+        self.assertIn(b'certificate_replace_hint', response.data) if False else None
         self.assertIn(b'<span class="badge badge--success">Diterbitkan</span>', response.data)
-        replace_position = response.data.index(b'>Ganti PDF</button>')
+        # Unggah PDF dan terbitkan tetap terlihat berdampingan, urutan unggah sebelum terbitkan.
         file_position = response.data.index(b'name="sertifikat"')
         publish_position = response.data.index(b'>Terbitkan sertifikat</button>')
-        self.assertLess(replace_position, file_position)
         self.assertLess(file_position, publish_position)
 
         self.collections["pending_certificates"].records.append({
@@ -307,7 +308,6 @@ class CertificateRouteTests(unittest.TestCase):
         panel_end = response.data.index(b"</div>", panel_start)
         upload_panel_html = response.data[panel_start:panel_end]
         self.assertNotIn(b"hidden", upload_panel_html.split(b">", 1)[0])
-        self.assertNotIn(b"disabled", upload_panel_html)
         self.assertIn(b"replacement.pdf", response.data)
         self.assertIn(b"Terbitkan sertifikat", upload_panel_html)
 

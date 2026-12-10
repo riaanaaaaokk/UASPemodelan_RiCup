@@ -61,7 +61,7 @@
           {% for item in group.rows %}
           {% set person = users.get(item.user_id) %}
           {% set check_in = attendance_by_registration.get(item._id) %}
-          <tr data-collapse-item>
+          <tr>
             <td>{{ person.nama if person else '-' }}<br><span class="hint">{{ person.email if person else '' }}</span></td>
             <td>{{ item.tanggal_daftar|waktu }}</td>
             <td>

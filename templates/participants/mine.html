@@ -25,16 +25,16 @@
         <label>{{ t('Foto bukti pembayaran (JPG/PNG, maksimal 5 MB)') }}<input type="file" name="bukti" accept="image/jpeg,image/png" required></label><button>{{ t('Upload bukti') }}</button>
       </form>
     {% endif %}
-    {% if payment %}<p><a href="{{ url_for('payments.photo', payment_id=payment._id) }}">{{ t('Lihat foto bukti') }}</a></p>{% endif %}
+    {% if payment %}<p class="participant-actions-line"><a href="{{ url_for('payments.photo', payment_id=payment._id) }}">{{ t('Lihat foto bukti') }}</a></p>{% endif %}
     {% if event.jenis == 'konferensi' and item.status == 'diterima' %}
       <form method="post" action="{{ url_for('documents.upload_paper', registration_id=item._id) }}" enctype="multipart/form-data" class="form">
         <label>{{ t('Judul makalah') }} <input name="judul" required></label><label>{{ t('Makalah PDF (maksimal 10 MB)') }}<input type="file" name="makalah" accept="application/pdf" required></label><button>{{ t('Upload makalah') }}</button>
       </form>
-      {% if paper %}<p><a href="{{ url_for('documents.download_paper', paper_id=paper._id) }}">{{ t('Unduh makalah:') }} {{ paper.judul }}</a></p>{% endif %}
+      {% if paper %}<p class="participant-actions-line"><a href="{{ url_for('documents.download_paper', paper_id=paper._id) }}">{{ t('Unduh makalah:') }} {{ paper.judul }}</a></p>{% endif %}
     {% endif %}
-    {% if item.status == 'diterima' %}<p><a href="{{ url_for('documents.ticket', registration_id=item._id) }}">{{ t('Lihat / cetak kartu peserta') }}</a> · <a href="{{ url_for('documents.ticket_pdf', registration_id=item._id) }}">{{ t('Unduh e-ticket PDF') }}</a></p>{% endif %}
+    {% if item.status == 'diterima' %}<p class="participant-actions-line"><a href="{{ url_for('documents.ticket', registration_id=item._id) }}">{{ t('Lihat / cetak kartu peserta') }}</a><a href="{{ url_for('documents.ticket_pdf', registration_id=item._id) }}">{{ t('Unduh e-ticket PDF') }}</a></p>{% endif %}
     {% if item.status == 'diterima' %}{% for material in materials.get(item.event_id, []) %}<p><a href="{{ url_for('materials.download', material_id=material._id) }}">{{ t('Materi') }}: {{ material.judul }}</a></p>{% endfor %}{% endif %}
-    {% if certificate and item.status == 'diterima' %}<p><a href="{{ url_for('documents.download_certificate', certificate_id=certificate._id) }}">{{ t('Unduh sertifikat PDF') }}</a></p>{% endif %}
+    {% if certificate and item.status == 'diterima' %}<p class="participant-actions-line"><a href="{{ url_for('documents.download_certificate', certificate_id=certificate._id) }}">{{ t('Unduh sertifikat PDF') }}</a></p>{% endif %}
   </section>
   {% endif %}
 {% else %}<p>{{ t('Belum ada pendaftaran.') }}</p>{% endfor %}

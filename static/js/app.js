@@ -1,0 +1,166 @@
+/* RiCup — skrip antarmuka.
+   Dimuat sekali dan di-cache antar halaman; perilaku sama seperti sebelumnya. */
+(function () {
+  'use strict';
+/* ---- halaman ---- */
+document.querySelectorAll('form').forEach(function (f) {
+      f.addEventListener('submit', function (e) {
+        if (e.defaultPrevented) return;
+        var b = f.querySelector('button[type="submit"], button:not([type])');
+        if (b && !f.dataset.sent) { f.dataset.sent = '1'; b.disabled = true; b.dataset.label = b.textContent; b.textContent = (window.RICUP_I18N && window.RICUP_I18N.processing) || 'Memproses...'; }
+      });
+    });
+
+    (function () {
+      var sidebar = document.getElementById('app-sidebar');
+      var toggle = document.getElementById('sidebar-toggle');
+      var overlay = document.getElementById('sidebar-overlay');
+      if (!sidebar || !toggle || !overlay) return;
+
+      function setSidebarOpen(open) {
+        sidebar.classList.toggle('is-open', open);
+        overlay.hidden = !open;
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        document.body.classList.toggle('nav-open', open);
+        if (window.matchMedia('(max-width: 760px)').matches) {
+          if (open) {
+            var firstLink = sidebar.querySelector('.sidebar-nav a[href]');
+            if (firstLink) firstLink.focus();
+          } else {
+            toggle.focus();
+          }
+        }
+      }
+
+      toggle.addEventListener('click', function () {
+        setSidebarOpen(!sidebar.classList.contains('is-open'));
+      });
+      overlay.addEventListener('click', function () { setSidebarOpen(false); });
+      window.addEventListener('resize', function () {
+        if (!window.matchMedia('(max-width: 760px)').matches) setSidebarOpen(false);
+      });
+      sidebar.querySelectorAll('a').forEach(function (link) {
+        link.addEventListener('click', function () {
+          if (window.matchMedia('(max-width: 760px)').matches) setSidebarOpen(false);
+        });
+      });
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && sidebar.classList.contains('is-open')) setSidebarOpen(false);
+        if (event.key !== 'Tab' || !sidebar.classList.contains('is-open') ||
+            !window.matchMedia('(max-width: 760px)').matches) return;
+        var focusable = Array.prototype.filter.call(sidebar.querySelectorAll('a[href], summary'), function (item) {
+          return item.getClientRects().length > 0;
+        });
+        if (!focusable.length) return;
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
+    })();
+
+/* ---- Popover lonceng notifikasi: tutup saat klik di luar atau tekan Escape. ---- */
+// Popover lonceng notifikasi: tutup saat klik di luar atau tekan Escape.
+    (function () {
+      var menus = document.querySelectorAll('details.notification-menu');
+      if (!menus.length) return;
+
+      function close(menu) {
+        menu.open = false;
+        var summary = menu.querySelector('summary');
+        if (summary) summary.focus();
+      }
+
+      document.addEventListener('click', function (event) {
+        Array.prototype.forEach.call(menus, function (menu) {
+          if (menu.open && !menu.contains(event.target)) menu.open = false;
+        });
+      });
+
+      document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') return;
+        Array.prototype.forEach.call(menus, function (menu) {
+          if (menu.open) close(menu);
+        });
+      });
+    })();
+
+/* ---- Beranda: progres kegiatan, grid kegiatan, filter chip, salin tautan ---- */
+    (function () {
+      var list = document.querySelector('[data-journey-list]');
+      var jtoggle = document.querySelector('[data-journey-toggle]');
+      if (list && jtoggle) {
+        var limit = parseInt(list.getAttribute('data-limit') || '3', 10);
+        var entries = Array.prototype.slice.call(list.querySelectorAll('[data-journey-item]'));
+        if (entries.length > limit) {
+          list.classList.add('is-clipped');
+          entries.forEach(function (item, i) { if (i >= limit) item.hidden = true; });
+          jtoggle.hidden = false;
+          jtoggle.setAttribute('aria-expanded', 'false');
+          jtoggle.addEventListener('click', function () {
+            var clipped = list.classList.toggle('is-clipped');
+            entries.forEach(function (item, i) { if (i >= limit) item.hidden = clipped; });
+            jtoggle.textContent = clipped
+              ? jtoggle.getAttribute('data-label-more')
+              : jtoggle.getAttribute('data-label-less');
+            jtoggle.setAttribute('aria-expanded', clipped ? 'false' : 'true');
+          });
+        }
+      }
+
+      document.querySelectorAll('[data-collapse-grid]').forEach(function (grid) {
+        var rows = parseInt(grid.getAttribute('data-rows') || '3', 10);
+        var perRow = parseInt(grid.getAttribute('data-per-row') || '3', 10);
+        var wrap = grid.parentNode.querySelector('[data-grid-toggle]');
+        var items = Array.prototype.slice.call(grid.children);
+        if (items.length <= rows * perRow || !wrap) return;
+        grid.classList.add('is-clipped');
+        wrap.hidden = false;
+        wrap.addEventListener('click', function () {
+          var expanded = grid.classList.toggle('is-clipped') === false;
+          wrap.textContent = expanded
+            ? wrap.getAttribute('data-label-less')
+            : wrap.getAttribute('data-label-more');
+          wrap.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        });
+      });
+
+      var tabs = document.querySelectorAll('.filter-tab');
+      var cards = document.querySelectorAll('#upcoming-grid .event-card-wrap');
+      var empty = document.getElementById('filter-empty');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var f = tab.dataset.filter;
+          tabs.forEach(function (t) { t.setAttribute('aria-pressed', t === tab ? 'true' : 'false'); });
+          var shown = 0;
+          cards.forEach(function (c) {
+            var ok = f === 'semua' || (f === 'gratis' && c.dataset.berbayar === '0') ||
+                     (f === 'berbayar' && c.dataset.berbayar === '1') || (f === 'belum' && c.dataset.terdaftar !== '1');
+            c.hidden = !ok;
+            if (ok) shown++;
+          });
+          if (empty) empty.hidden = shown > 0;
+        });
+      });
+
+      document.querySelectorAll('.copy-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var status = btn.parentNode.querySelector('.copy-status');
+          var text = btn.dataset.copy;
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(
+              function () { status.textContent = window.RICUP_I18N.copied; },
+              function () { status.textContent = window.RICUP_I18N.copyFailed; }
+            );
+          } else {
+            status.textContent = window.RICUP_I18N.copyUnsupported;
+          }
+        });
+      });
+    })();
+})();

@@ -1,6 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ t('nav_participants') }}</h1><p><a href="{{ url_for('participants.participant_add') }}">{{ t('Tambah peserta') }}</a></p>
+<div class="page-head">
+  <div>
+    <h1>{{ t('nav_participants') }}</h1>
+    <p class="page-head__sub">{{ t('participants_page_sub') }}</p>
+  </div>
+  <a class="btn" href="{{ url_for('participants.participant_add') }}">{{ t('Tambah peserta') }}</a>
+</div>
 <form method="get" class="filters">
   <label>{{ t('users_search') }} <input type="search" name="q" value="{{ query }}" placeholder="{{ t('users_search_placeholder') }}"></label>
   <label>{{ t('users_sort_by') }}

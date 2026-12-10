@@ -2,20 +2,23 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <p class="eyebrow">Seminar &amp; Conference Management</p>
     <h1 id="events-title">{{ t('nav_events') }}</h1>
+    <p class="page-head__sub">{{ t('events_page_sub') }}</p>
   </div>
   {% if current_user.is_authenticated and current_user.is_admin %}
   <a class="btn" href="{{ url_for('master.event_add') }}">{{ t('Tambah kegiatan') }}</a>
   {% endif %}
 </div>
 <form method="get" class="filters">
-  <label>{{ t('Judul') }} <input name="judul" value="{{ filters.get('judul', '') }}"></label>
-  <label>{{ t('Kategori') }} <select name="kategori"><option value="">{{ t('Semua') }}</option>{% for cat in categories %}<option value="{{ cat._id }}" {{ 'selected' if filters.get('kategori') == cat._id|string }}>{{ cat.nama }}</option>{% endfor %}</select></label>
-  <label>{{ t('Dari') }} <input type="date" name="dari" value="{{ filters.get('dari', '') }}"></label>
-  <label>{{ t('Sampai') }} <input type="date" name="sampai" value="{{ filters.get('sampai', '') }}"></label>
-  <label>{{ t('Narasumber') }} <input name="narasumber" value="{{ filters.get('narasumber', '') }}"></label>
-  <button>{{ t('Cari') }}</button><a href="{{ url_for('master.events') }}">{{ t('Reset') }}</a>
+  <label class="filters__field filters__field--wide">{{ t('Judul') }} <input name="judul" value="{{ filters.get('judul', '') }}" placeholder="{{ t('Cari judul kegiatan') }}"></label>
+  <label class="filters__field">{{ t('Kategori') }} <select name="kategori"><option value="">{{ t('Semua') }}</option>{% for cat in categories %}<option value="{{ cat._id }}" {{ 'selected' if filters.get('kategori') == cat._id|string }}>{{ cat.nama }}</option>{% endfor %}</select></label>
+  <label class="filters__field">{{ t('Dari') }} <input type="date" name="dari" value="{{ filters.get('dari', '') }}"></label>
+  <label class="filters__field">{{ t('Sampai') }} <input type="date" name="sampai" value="{{ filters.get('sampai', '') }}"></label>
+  <label class="filters__field">{{ t('Narasumber') }} <input name="narasumber" value="{{ filters.get('narasumber', '') }}"></label>
+  <div class="filters__actions">
+    <button type="submit" class="btn">{{ t('Cari') }}</button>
+    <a class="btn btn--ghost" href="{{ url_for('master.events') }}">{{ t('Reset') }}</a>
+  </div>
 </form>
 <div class="section-head">
   <p class="results-count" role="status">{{ t('events_found', count=total) }}</p>
@@ -25,8 +28,15 @@
 <div class="event-grid event-grid--showcase event-grid--listing" aria-labelledby="events-title">
   {% for item in items %}
   <a class="event-card" href="{{ url_for('master.event_detail', event_id=item._id) }}">
-    {% if item.poster %}<img class="event-card__poster" src="{{ url_for('static', filename='uploads/events/' ~ item.poster) }}" alt="{{ t('poster_alt') }}: {{ item.judul }}" loading="lazy">{% endif %}
-    <span class="event-card__meta">{{ item.jenis|capitalize }}{% if item.kategori_nama and item.kategori_nama != '-' %} · {{ item.kategori_nama }}{% endif %}</span>
+    {% if item.poster %}
+    <img class="event-card__poster" src="{{ url_for('static', filename='uploads/events/' ~ item.poster) }}" alt="{{ t('poster_alt') }}: {{ item.judul }}" loading="lazy">
+    {% else %}
+    <span class="event-card__cover" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false"><path d="M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5v-13ZM8 3v4m8-4v4M4 11h16"/></svg>
+      <span class="event-card__cover-label">{{ display_label(item.jenis) }}</span>
+    </span>
+    {% endif %}
+    <span class="event-card__meta">{{ display_label(item.jenis) }}{% if item.kategori_nama and item.kategori_nama != '-' %} · {{ item.kategori_nama }}{% endif %}</span>
     <strong>{{ item.judul }}</strong>
     {% if item.tema %}<span class="event-card__theme">{{ item.tema }}</span>{% endif %}
     <span class="event-card__details">{{ item.tanggal }}{% if item.waktu_mulai %} · {{ item.waktu_mulai }}{% endif %}{% if item.lokasi %} · {{ item.lokasi }}{% endif %}</span>

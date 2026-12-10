@@ -22,7 +22,7 @@
 {%- endmacro -%}
 
 <section class="auth-card">
-  <h1 class="sr-only">{{ t('login_title') if mode == 'login' else t('register_title') }}</h1>
+  <h1>{{ t('login_title') if mode == 'login' else t('register_title') }}</h1>
 
   <nav class="auth-switch" aria-label="{{ t('nav_login') }} / {{ t('nav_register') }}">
     <a class="auth-switch__option {{ 'is-active' if mode == 'login' }}"
