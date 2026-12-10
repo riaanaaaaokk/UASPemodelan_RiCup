@@ -18,6 +18,7 @@ from db import col
 from i18n import DEFAULT_LANG, get_lang, translate
 from middleware import role_required
 from routes.notifications import add_notification
+from timeutil import now, today as today_local
 
 bp = Blueprint("master", __name__)
 PHOTO_DIR = Path(__file__).resolve().parent.parent / "static" / "uploads" / "speakers"
@@ -224,7 +225,7 @@ def event_add():
             data = None
         if data is not None:
             data["created_by"] = oid(current_user.id)
-            data["created_at"] = datetime.now()
+            data["created_at"] = now()
             try:
                 result = col("events").insert_one(data)
             except PyMongoError:
@@ -363,7 +364,7 @@ def event_detail(event_id):
     already_registered = current_user.is_authenticated and bool(col("registrations").find_one(
         {"event_id": event["_id"], "user_id": ObjectId(current_user.id)}))
     event["jumlah_pendaftar"] = col("registrations").count_documents({"event_id": event["_id"]})
-    today = datetime.now().strftime("%Y-%m-%d")
+    today = today_local()
     can_register = (
         current_user.is_authenticated and not current_user.is_admin
         and not already_registered

@@ -13,6 +13,7 @@ from i18n import get_lang, translate
 from middleware import role_required
 from routes.master import required_record
 from routes.notifications import add_notification
+from timeutil import now
 
 bp = Blueprint("payments", __name__)
 files = GridFS(database, collection="payment_files")
@@ -21,6 +22,13 @@ MAX_PHOTO = 5 * 1024 * 1024
 
 def _t(key, **kwargs):
     return translate(key, get_lang(session), **kwargs)
+
+
+def _proof_mime(file_obj):
+    """Mime-type bukti bayar: metadata (berkas baru) atau field lama `contentType`."""
+    metadata = file_obj.metadata or {}
+    mime = metadata.get("content_type") or file_obj._file.get("contentType")
+    return mime or "image/jpeg"
 
 
 def owner_or_admin(payment):
@@ -72,10 +80,10 @@ def upload(registration_id):
     except (UnidentifiedImageError, OSError):
         flash(_t("msg_upload_unreadable"), "error")
         return redirect(url_for("participants.mine"))
-    file_id = files.put(content, content_type=mime)
+    file_id = files.put(content, metadata={"content_type": mime})
     try:
         col("payments").update_one({"registration_id": registration["_id"]}, {"$set": {
-            "bukti_file_id": file_id, "status": "menunggu", "tanggal_upload": datetime.now(),
+            "bukti_file_id": file_id, "status": "menunggu", "tanggal_upload": now(),
             "verified_by": None, "verified_at": None}}, upsert=True)
     except Exception:
         files.delete(file_id)
@@ -101,8 +109,9 @@ def photo(payment_id):
         photo_file = files.get(payment["bukti_file_id"])
     except (NoFile, KeyError):
         abort(404)
-    return send_file(BytesIO(photo_file.read()), mimetype=photo_file.content_type,
-                     download_name="bukti-pembayaran" + (".png" if photo_file.content_type == "image/png" else ".jpg"))
+    mime = _proof_mime(photo_file)
+    return send_file(BytesIO(photo_file.read()), mimetype=mime,
+                     download_name="bukti-pembayaran" + (".png" if mime == "image/png" else ".jpg"))
 
 
 @bp.get("/admin/payments")
@@ -166,7 +175,7 @@ def verify(payment_id):
             return redirect(back)
         return redirect(url_for("payments.payment_list"))
     col("payments").update_one({"_id": payment["_id"]}, {"$set": {
-        "status": status, "verified_by": ObjectId(current_user.id), "verified_at": datetime.now()}})
+        "status": status, "verified_by": ObjectId(current_user.id), "verified_at": now()}})
     flash(_t("msg_payment_updated"), "success")
     # Kembali ke panel kegiatan yang sedang dibuka.
     back = request.form.get("back", "").strip()

@@ -253,8 +253,8 @@ class CertificateRouteTests(unittest.TestCase):
         response = self.client.get("/admin/registrations")
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'class="certificate-locked', response.data)
-        self.assertIn(b'disabled', response.data)
+        # Tanpa check-in, kontrol unggah/terbitkan diganti penjelasan langkah berikutnya.
+        self.assertIn("Check-in wajib dicatat sebelum menerbitkan sertifikat.".encode(), response.data)
         self.assertNotIn(b'name="sertifikat"', response.data)
 
     def test_registration_page_offers_accept_reject_and_edit_controls(self):
@@ -267,8 +267,8 @@ class CertificateRouteTests(unittest.TestCase):
         response = self.client.get("/admin/registrations")
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'class="btn--success"', response.data)
-        self.assertIn(b'class="btn--danger"', response.data)
+        self.assertIn(b'btn--success', response.data)
+        self.assertIn(b'btn--danger', response.data)
         self.assertIn(b'class="notification-popover"', response.data)
         self.assertIn(b'Ada pembaruan kegiatan.', response.data)
         self.assertIn(b'Lihat semua notifikasi', response.data)
@@ -276,7 +276,7 @@ class CertificateRouteTests(unittest.TestCase):
         self.collections["registrations"].records[0]["status"] = "diterima"
         response = self.client.get("/admin/registrations")
         # Aksi Terima/Tolak harus langsung terlihat, tidak disembunyikan di balik tombol "Ubah".
-        self.assertIn(b'id="status-actions-', response.data)
+        self.assertIn(b'Setujui pendaftaran', response.data)
         self.assertNotIn(b'registration-edit-toggle', response.data)
         self.assertIn(b'name="sertifikat"', response.data)
 

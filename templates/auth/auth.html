@@ -51,6 +51,7 @@
         {{ field_icon('lock') }}
       </span>
     </label>
+    <p class="auth-forgot"><a href="{{ url_for('auth.forgot_password') }}">{{ t('forgot_password_link') }}</a></p>
     <button type="submit">{{ t('btn_login') }}</button>
   </form>
   {% else %}
@@ -99,6 +100,11 @@
     </label>
     <button type="submit">{{ t('btn_register') }}</button>
   </form>
+  {% endif %}
+  {% if mode == 'login' %}
+  <p class="auth-foot">{{ t('forgot_password_hint') }}</p>
+  {% else %}
+  <p class="auth-foot">{{ t('login_prompt') }} <a href="{{ url_for('auth.login') }}">{{ t('nav_login') }}</a></p>
   {% endif %}
 </section>
 {% endblock %}

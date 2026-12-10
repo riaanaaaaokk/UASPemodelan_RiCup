@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ asset_version }}">
 </head>
-<body class="{{ 'public-page' if not current_user.is_authenticated else 'account-page' }}{{ ' auth-page' if request.endpoint in ['auth.login', 'auth.register'] }}">
+<body class="{{ 'public-page' if not current_user.is_authenticated else 'account-page' }}{{ ' auth-page' if request.endpoint in ['auth.login', 'auth.register', 'auth.forgot_password', 'auth.reset_password'] }}">
   <a class="skip-link" href="#main">{{ t('skip_to_content') }}</a>
   {% set endpoint = request.endpoint or '' %}
   {% set is_events_page = endpoint.startswith('master.event') or endpoint in ['master.schedule', 'master.rundown_import', 'materials.index'] %}
@@ -190,7 +190,7 @@
                 {% if item.target_url %}<a class="notification-preview notification-preview--link {{ state }}" href="{{ url_for('notifications.open_notification', notification_id=item._id) }}">{% else %}<div class="notification-preview {{ state }}">{% endif %}
                   <strong>{% if not item.dibaca %}<span class="notification-unread-dot" aria-hidden="true"></span>{% endif %}{{ item.display_title }}{% if item.dibaca %} <span class="notification-state">{{ t('Sudah dibaca') }}</span>{% endif %}</strong>
                   <p>{{ item.display_message }}</p>
-                  <small>{{ item.tanggal.strftime('%Y-%m-%d %H:%M') }}</small>
+                  <small>{{ item.tanggal|waktu('%Y-%m-%d %H:%M') }}</small>
                 {% if item.target_url %}</a>{% else %}</div>{% endif %}
                 {% endfor %}
               {% else %}
@@ -207,7 +207,7 @@
             </span>
           </div>
           {% else %}
-          {% if endpoint not in ['auth.login', 'auth.register'] %}
+          {% if endpoint not in ['auth.login', 'auth.register', 'auth.forgot_password', 'auth.reset_password'] %}
           <div class="guest-actions">
             <a class="guest-register" href="{{ url_for('auth.register') }}" aria-current="{{ 'page' if endpoint == 'auth.register' else 'false' }}">{{ t('landing_register_cta') }}</a>
             <a class="btn guest-login" href="{{ url_for('auth.login') }}" aria-current="{{ 'page' if endpoint == 'auth.login' else 'false' }}">{{ t('nav_login') }}</a>
@@ -217,7 +217,7 @@
         </div>
       </header>
 
-      <main class="container {{ 'auth-container' if endpoint in ['auth.login', 'auth.register'] }}" id="main">
+      <main class="container {{ 'auth-container' if endpoint in ['auth.login', 'auth.register', 'auth.forgot_password', 'auth.reset_password'] }}" id="main">
         {% with messages = get_flashed_messages(with_categories=true) %}
           {% for category, message in messages %}
             <div class="flash {{ category }}">{{ message }}</div>

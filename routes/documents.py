@@ -20,6 +20,7 @@ from db import col, database
 from i18n import DEFAULT_LANG, get_lang, translate
 from middleware import role_required
 from routes.master import oid, required_record
+from timeutil import now
 
 bp = Blueprint("documents", __name__)
 files = GridFS(database, collection="document_files")
@@ -134,7 +135,7 @@ def upload_paper(registration_id):
     file_id = files.put(content, content_type="application/pdf")
     col("papers").replace_one({"registration_id": registration["_id"]}, {
         "registration_id": registration["_id"], "judul": title, "file_id": file_id,
-        "tanggal_upload": datetime.now()}, upsert=True)
+        "tanggal_upload": now()}, upsert=True)
     if old and old.get("file_id"):
         files.delete(old["file_id"])
     flash(_t("msg_paper_uploaded"), "success")
@@ -162,7 +163,7 @@ def issue_certificate(registration_id):
         return _kembali_ke_pendaftaran()
     staged = col("pending_certificates").find_one({"registration_id": registration["_id"]})
     old = col("certificates").find_one({"registration_id": registration["_id"]})
-    number = old["nomor"] if old else "CERT-" + datetime.now().strftime("%Y%m%d") + "-" + uuid4().hex[:8].upper()
+    number = old["nomor"] if old else "CERT-" + now().strftime("%Y%m%d") + "-" + uuid4().hex[:8].upper()
     code = old["kode_verifikasi"] if old else uuid4().hex
     if staged:
         # Admin sudah mengunggah PDF sendiri: pakai berkas itu.
@@ -186,7 +187,7 @@ def issue_certificate(registration_id):
     try:
         col("certificates").replace_one({"registration_id": registration["_id"]}, {
             "registration_id": registration["_id"], "nomor": number, "kode_verifikasi": code,
-            "file_id": file_id, "tanggal_terbit": datetime.now(),
+            "file_id": file_id, "tanggal_terbit": now(),
             "sumber": source, "nama_file": filename}, upsert=True)
     except PyMongoError:
         delete_gridfs_file(file_id)
@@ -290,7 +291,7 @@ def upload_certificate(registration_id):
     try:
         col("pending_certificates").replace_one({"registration_id": registration["_id"]}, {
             "registration_id": registration["_id"], "file_id": file_id,
-            "nama_file": filename, "tanggal_upload": datetime.now()}, upsert=True)
+            "nama_file": filename, "tanggal_upload": now()}, upsert=True)
     except PyMongoError:
         delete_gridfs_file(file_id)
         raise

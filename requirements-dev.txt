@@ -1,0 +1,5 @@
+-r requirements.txt
+
+# Hanya untuk tes browser (tests/test_e2e_browser.py).
+# Setelah install: python -m playwright install chromium
+playwright

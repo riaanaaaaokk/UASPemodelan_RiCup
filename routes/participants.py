@@ -13,6 +13,7 @@ from i18n import get_lang, translate
 from middleware import role_required
 from routes.master import oid, required_record
 from routes.notifications import add_notification, notify_registration_status
+from timeutil import now, today as today_local
 
 bp = Blueprint("participants", __name__)
 
@@ -143,14 +144,14 @@ def register_event(event_id):
     if current_user.role != "peserta":
         abort(403)
     event = required_record("events", event_id)
-    if event["tanggal"] < datetime.now().strftime("%Y-%m-%d"):
+    if event["tanggal"] < today_local():
         flash(_t("msg_event_past"), "error")
     elif event.get("kuota", 0) > 0 and col("registrations").count_documents({"event_id": event["_id"]}) >= event["kuota"]:
         flash(_t("msg_event_full"), "error")
     else:
         try:
             col("registrations").insert_one({"user_id": ObjectId(current_user.id),
-                "event_id": event["_id"], "status": "menunggu", "tanggal_daftar": datetime.now()})
+                "event_id": event["_id"], "status": "menunggu", "tanggal_daftar": now()})
         except DuplicateKeyError:
             flash(_t("msg_already_registered"), "error")
         else:
@@ -278,6 +279,7 @@ def set_status(registration_id):
     if status != item["status"]:
         col("registrations").update_one({"_id": item["_id"]}, {"$set": {"status": status}})
         notify_registration_status(item, status)
+        flash(_t("msg_registration_updated"), "success")
     # Kembali ke panel kegiatan yang sedang dibuka (termasuk nomor halamannya).
     back = request.form.get("back", "").strip()
     if back.startswith("/admin/registrations"):

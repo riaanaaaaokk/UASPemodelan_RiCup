@@ -1,17 +1,35 @@
 {% extends "base.html" %}
 {% block content %}
+{% set queued_groups = groups|selectattr('waiting')|list %}
+{% set done_groups = groups|rejectattr('waiting')|list %}
+{% set ordered_groups = (queued_groups|sort(attribute='waiting', reverse=True)|list) + done_groups %}
 <div class="page-heading">
-  <div>
-    <h1>{{ t('Pendaftaran peserta') }}</h1>
-    <p class="hint">{{ t('registrations_grouped_hint') }}</p>
-  </div>
+  <h1>{{ t('Pendaftaran peserta') }}</h1>
 </div>
 
-{% for group in groups %}
+{% if groups %}
+<div class="filter-board" data-filter-board>
+  <div class="queue-tabs filter-board__tabs" role="group" aria-label="{{ t('registrations_filter_label') }}">
+    <button type="button" class="queue-tab" aria-pressed="true" data-board-filter="all"
+            data-empty="{{ t('registrations_filter_empty_all') }}">
+      {{ t('Semua') }}<span class="filter-board__count">{{ groups|length }}</span>
+    </button>
+    <button type="button" class="queue-tab" aria-pressed="false" data-board-filter="queue"
+            data-empty="{{ t('registrations_filter_empty_queue') }}">
+      {{ t('registrations_filter_queue') }}<span class="filter-board__count">{{ queued_groups|length }}</span>
+    </button>
+    <button type="button" class="queue-tab" aria-pressed="false" data-board-filter="done"
+            data-empty="{{ t('registrations_filter_empty_done') }}">
+      {{ t('registrations_filter_done') }}<span class="filter-board__count">{{ done_groups|length }}</span>
+    </button>
+  </div>
+
+  <p class="hint filter-board__empty" data-board-empty hidden></p>
+
+  {% for group in ordered_groups %}
   {% set event = group.event %}
-  {# Kegiatan tertutup secara bawaan: hanya nama + angka yang perlu tindakan.
-     Buka dengan klik header (tanpa pindah halaman). #}
-  <details class="panel-card event-accordion" data-group="{{ event._id }}" data-queue open>
+  <details class="panel-card event-accordion" data-group="{{ event._id }}" data-queue
+           data-board-state="{{ 'queue' if group.waiting else 'done' }}"{% if group.waiting or loop.first %} open{% endif %}>
     <summary class="event-accordion__summary">
       <span class="event-accordion__chevron" aria-hidden="true">
         <svg viewBox="0 0 24 24" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
@@ -19,35 +37,35 @@
       <span class="event-accordion__main">
         <span class="event-accordion__title">{{ event.judul }}</span>
         <span class="event-accordion__meta">
-          {{ event.tanggal }} &middot; {{ display_label(event.jenis) }} &middot;
+          <time datetime="{{ event.tanggal }}">{{ tanggal_panjang(event.tanggal) }}</time>
+          <span aria-hidden="true">&middot;</span>
+          {{ display_label(event.jenis)|title }}
+          {% if group.total %}
+          <span aria-hidden="true">&middot;</span>
           {{ t('registrations_total', total=group.total) }}
+          {% endif %}
         </span>
       </span>
       <span class="event-accordion__badges">
         {% if group.waiting %}
-          <span class="badge badge--danger" title="{{ t('registrations_waiting', count=group.waiting) }}">{{ group.waiting }}</span>
+          <span class="badge badge--warn">{{ t('registrations_waiting', count=group.waiting) }}</span>
+        {% elif group.total %}
+          <span class="badge badge--success">{{ t('registrations_status_done') }}</span>
         {% else %}
-          <span class="badge badge--ok event-accordion__done">&#10003;</span>
+          <span class="badge">{{ t('registrations_status_empty') }}</span>
         {% endif %}
       </span>
     </summary>
 
     <div class="event-accordion__body">
       {% if group.rows %}
-      <div class="event-accordion__toolbar queue-toolbar">
-        {% if group.waiting %}
-          <span class="hint">{{ t('registrations_waiting', count=group.waiting) }}</span>
-        {% else %}
-          <span class="hint">{{ t('registrations_all_handled') }}</span>
-        {% endif %}
-        {% if group.rows|length > group.preview %}
-          <button class="link-button" type="button" data-collapse-toggle hidden
-                  data-label-more="{{ t('Lihat semua') }}" data-label-less="{{ t('Sembunyikan') }}">{{ t('Lihat semua') }}</button>
-        {% endif %}
+      {% if group.rows|length > group.preview %}
+      <div class="event-accordion__toolbar event-accordion__toolbar--end">
+        <button class="link-button" type="button" data-collapse-toggle hidden
+                data-label-more="{{ t('Lihat semua') }}" data-label-less="{{ t('Sembunyikan') }}">{{ t('Lihat semua') }}</button>
       </div>
       {% endif %}
 
-      {% if group.rows %}
       <div class="queue-tabs" role="group" aria-label="{{ t('Filter status pendaftar') }}">
         <button type="button" class="queue-tab" aria-pressed="true" data-status-filter="all">{{ t('Semua') }}</button>
         <button type="button" class="queue-tab" aria-pressed="false" data-status-filter="menunggu">{{ t('Menunggu') }}</button>
@@ -74,7 +92,11 @@
                 <span class="cell-person">{{ person.nama if person else '-' }}</span>
                 <span class="hint cell-person__meta">{{ person.email if person else '' }}</span>
               </td>
-              <td data-label="{{ t('Tanggal daftar') }}">{{ item.tanggal_daftar|waktu }}</td>
+              <td data-label="{{ t('Tanggal daftar') }}">
+                {% if item.tanggal_daftar %}
+                <time datetime="{{ item.tanggal_daftar|waktu('%Y-%m-%dT%H:%M') }}">{{ tanggal_panjang(item.tanggal_daftar|waktu('%Y-%m-%d')) }}, {{ item.tanggal_daftar|waktu('%H:%M') }}</time>
+                {% else %}-{% endif %}
+              </td>
               <td data-label="{{ t('Verifikasi') }}">
                 <span class="badge badge--{{ {'diterima':'success','ditolak':'danger','menunggu':'warn'}.get(item.status,'') }}">{{ display_label(item.status) }}</span>
                 <div class="row-actions">
@@ -117,7 +139,7 @@
                 {% elif can_issue %}
                   <span class="badge badge--warn">{{ t('certificate_status_missing') }}</span>
                 {% elif item.status == 'menunggu' %}
-                  <span class="hint">—</span>
+                  <span class="hint">&mdash;</span>
                 {% endif %}
                 {% if item.status != 'menunggu' %}
                   {% if can_issue %}
@@ -150,7 +172,7 @@
             </tr>
           {% endfor %}
           <tr class="queue-empty" data-filter-empty hidden>
-            <td colspan="4"><span class="hint">{{ t('Tidak ada baris dengan status ini di halaman ini.') }}</span></td>
+            <td colspan="4"><span class="hint">{{ t('registrations_rows_empty') }}</span></td>
           </tr>
           </tbody>
         </table>
@@ -165,8 +187,9 @@
       {% endif %}
     </div>
   </details>
+  {% endfor %}
+</div>
 {% else %}
   <div class="panel-card"><p class="hint">{{ t('registrations_no_events') }}</p></div>
-{% endfor %}
-
+{% endif %}
 {% endblock %}

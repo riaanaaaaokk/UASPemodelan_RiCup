@@ -41,46 +41,61 @@
 {% if not current_user.is_authenticated %}
 {% set st = stats or {} %}
 {% set lead_event = upcoming[0] if upcoming else None %}
-<section class="landing-hero landing-hero--card" aria-labelledby="hero-title">
-  <div class="landing-hero__copy">
-    <h1 id="hero-title">{{ t('Ikuti seminar dan konferensi, dari daftar sampai sertifikat.') }}</h1>
-    <p class="lead">{{ t('Lihat kegiatan yang akan datang, daftar dalam beberapa klik, pantau status pendaftaran dan pembayaran, lalu unduh materi dan sertifikat di satu tempat.') }}</p>
-    <div class="hero__actions">
-      <a class="btn" href="{{ url_for('master.events') }}">{{ t('Lihat semua kegiatan') }}</a>
-      <a class="btn btn--outline" href="{{ url_for('auth.register') }}">{{ t('Daftar akun peserta') }}</a>
+{% set hero_title = t('Ikuti seminar dan konferensi, dari daftar sampai sertifikat.') %}
+{% set hero_words = hero_title.split() %}
+<section class="landing-hero landing-hero--bleed scroll-reveal" aria-labelledby="hero-title">
+  <div class="landing-hero__inner">
+    <div class="landing-hero__copy">
+      <h1 id="hero-title">{% if hero_words|length > 5 %}{{ hero_words[:-3]|join(' ') }} <span class="hero-highlight">{{ hero_words[-3:]|join(' ') }}</span>{% else %}{{ hero_title }}{% endif %}</h1>
+      <p class="lead">{{ t('Lihat kegiatan yang akan datang, daftar dalam beberapa klik, pantau status pendaftaran dan pembayaran, lalu unduh materi dan sertifikat di satu tempat.') }}</p>
+      <div class="hero__actions">
+        <a class="btn" href="{{ url_for('master.events') }}">{{ t('Lihat semua kegiatan') }}</a>
+        <a class="btn btn--outline" href="{{ url_for('auth.register') }}">{{ t('Daftar akun peserta') }}</a>
+      </div>
+      <dl class="landing-stats landing-stats--hero">
+        <div><dt>{{ t('Kegiatan') }}</dt><dd>{{ st.get('kegiatan', 0) }}</dd></div>
+        <div><dt>{{ t('Peserta') }}</dt><dd>{{ st.get('peserta', 0) }}</dd></div>
+        <div><dt>{{ t('Narasumber') }}</dt><dd>{{ st.get('narasumber', 0) }}</dd></div>
+      </dl>
     </div>
-    <dl class="landing-stats landing-stats--card">
-      <div><dt>{{ t('Kegiatan') }}</dt><dd>{{ st.get('kegiatan', 0) }}</dd></div>
-      <div><dt>{{ t('Peserta') }}</dt><dd>{{ st.get('peserta', 0) }}</dd></div>
-      <div><dt>{{ t('Narasumber') }}</dt><dd>{{ st.get('narasumber', 0) }}</dd></div>
-    </dl>
-  </div>
-  {% if lead_event %}
-  <div class="landing-hero__visual">
-    <a class="landing-poster" href="{{ url_for('master.event_detail', event_id=lead_event._id) }}">
-      <span class="landing-poster__frame">
-        {% if lead_event.poster %}
-        <img src="{{ url_for('static', filename='uploads/events/' ~ lead_event.poster) }}" alt="">
-        {% else %}
-        <span class="landing-cover" aria-hidden="true">
-          <span class="landing-cover__type">{{ display_label(lead_event.jenis) }}</span>
-          <span class="landing-cover__date">{{ tanggal_panjang(lead_event.tanggal) }}</span>
-        </span>
-        {% endif %}
-        <span class="landing-poster__label">
-          <span class="landing-poster__text">
-            <strong>{{ lead_event.judul }}</strong>
-            <span><time datetime="{{ lead_event.tanggal }}">{{ tanggal_panjang(lead_event.tanggal) }}</time>{% if lead_event.lokasi %} · {{ lead_event.lokasi }}{% endif %}</span>
+    {% if lead_event %}
+    <div class="landing-hero__visual hero-stage">
+      <div class="hero-stage__scene">
+        <span class="hero-stage__accent hero-stage__accent--chevron" aria-hidden="true"></span>
+        <span class="hero-stage__accent hero-stage__accent--dots" aria-hidden="true"></span>
+        <span class="hero-stage__accent hero-stage__accent--ring" aria-hidden="true"></span>
+        <div class="hero-stage__frame">
+          {% if lead_event.poster %}
+          <img src="{{ url_for('static', filename='uploads/events/' ~ lead_event.poster) }}" alt="{{ t('poster_alt') }}: {{ lead_event.judul }}" loading="lazy">
+          {% else %}
+          <span class="landing-cover" aria-hidden="true">
+            <span class="landing-cover__type">{{ display_label(lead_event.jenis) }}</span>
+            <span class="landing-cover__date">{{ tanggal_panjang(lead_event.tanggal) }}</span>
           </span>
-          <span class="landing-poster__arrow" aria-hidden="true">→</span>
-        </span>
-      </span>
-    </a>
+          {% endif %}
+        </div>
+        <a class="hero-stage__card" href="{{ url_for('master.event_detail', event_id=lead_event._id) }}">
+          <span class="hero-stage__card-head">{{ display_label(lead_event.jenis) }}</span>
+          <strong class="hero-stage__card-title">{{ lead_event.judul }}</strong>
+          <span class="hero-stage__card-meta">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M8 3.5v4M16 3.5v4M3.5 10.5h17"/></svg>
+            <span><time datetime="{{ lead_event.tanggal }}">{{ tanggal_panjang(lead_event.tanggal) }}</time>{% if lead_event.waktu_mulai %} · {{ lead_event.waktu_mulai }}{% endif %}</span>
+          </span>
+          {% if lead_event.lokasi %}
+          <span class="hero-stage__card-meta">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s6.5-6.1 6.5-11a6.5 6.5 0 1 0-13 0C5.5 14.9 12 21 12 21Z"/><circle cx="12" cy="10" r="2.4"/></svg>
+            <span>{{ lead_event.lokasi }}</span>
+          </span>
+          {% endif %}
+          <span class="hero-stage__card-link">{{ t('Lihat') }} {{ t('detail') }} <span aria-hidden="true">→</span></span>
+        </a>
+      </div>
+    </div>
+    {% endif %}
   </div>
-  {% endif %}
 </section>
 
-<section class="landing-band" aria-labelledby="upcoming-title">
+<section class="landing-band scroll-reveal" aria-labelledby="upcoming-title">
   <div class="section-head section-head--stack landing-head">
     <h2 id="upcoming-title">{{ t('Kegiatan yang akan datang') }}</h2>
     <a class="landing-link" href="{{ url_for('master.events') }}">{{ t('Lihat semua kegiatan') }} <span aria-hidden="true">→</span></a>
@@ -124,7 +139,7 @@
   {% endif %}
 </section>
 
-<section class="landing-steps" aria-labelledby="guest-flow">
+<section class="landing-steps scroll-reveal" aria-labelledby="guest-flow">
   <div class="landing-steps__head">
     <h2 id="guest-flow" class="landing-band__title">{{ t('Cara ikut kegiatan') }}</h2>
     <a class="landing-link" href="{{ url_for('auth.login') }}">{{ t('nav_login') }} <span aria-hidden="true">→</span></a>
@@ -138,7 +153,7 @@
   </ol>
 </section>
 
-<section class="landing-cta" aria-labelledby="cta-title">
+<section class="landing-cta scroll-reveal" aria-labelledby="cta-title">
   <div class="landing-cta__copy">
     <h2 id="cta-title">{{ t('landing_cta_title') }}</h2>
     <p>{{ t('landing_cta_text') }}</p>
@@ -201,7 +216,7 @@
       <div class="status-row__side">
         <span class="badge {{ 'badge--success' if row.state == 'selesai' else ('badge--warn' if row.state == 'belum lengkap' else 'badge--info') }}">{{ display_label(row.state) }}</span>
         <span class="status-row__cert">{{ t('Sertifikat') }} {{ row.sertifikat }}/{{ row.diterima if row.diterima else 0 }}</span>
-        <a class="status-row__link" href="{{ url_for('reports.report', event_id=row.event._id) }}">{{ t('Laporan') }} <span aria-hidden="true">→</span></a>
+        <a class="status-row__link" href="{{ url_for('reports.report', event_id=row.event._id) }}">{{ t('Peserta') }} <span aria-hidden="true">→</span></a>
       </div>
     </li>
     {% else %}
@@ -215,42 +230,6 @@
     {% endfor %}
   </nav>
   {% endif %}
-</section>
-
-<section class="panel-card" aria-labelledby="approved-title">
-  <h2 id="approved-title">{{ t('Peserta yang disetujui per kegiatan') }}</h2>
-  {% for event in events if approved_by_event.get(event._id) %}
-  {% set approved = approved_by_event[event._id] %}
-  <details class="accordion event-accordion">
-    <summary class="event-accordion__summary">
-      <span class="event-accordion__chevron" aria-hidden="true">
-        <svg viewBox="0 0 24 24" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-      </span>
-      <span class="event-accordion__main">
-        <span class="event-accordion__title">{{ event.judul }}</span>
-        <span class="event-accordion__meta">{{ event.tanggal }}{% if event.lokasi %} &middot; {{ event.lokasi }}{% endif %}</span>
-      </span>
-      <span class="event-accordion__badges">
-        <span class="badge badge--success">{{ approved|length }} {{ t('peserta') }}</span>
-      </span>
-    </summary>
-    <div class="event-accordion__body">
-      <ul class="approved-list">
-        {% for person in approved %}
-        <li class="approved-list__item">
-          <span class="approved-list__avatar" aria-hidden="true">{{ person.nama[:1]|upper }}</span>
-          <span class="approved-list__main">
-            <span class="approved-list__name">{{ person.nama }}</span>
-            <span class="approved-list__email">{{ person.email }}</span>
-          </span>
-        </li>
-        {% endfor %}
-      </ul>
-    </div>
-  </details>
-  {% else %}
-  <div class="empty" role="status">{{ t('Belum ada pendaftaran yang disetujui.') }}</div>
-  {% endfor %}
 </section>
 
 {% else %}
@@ -313,9 +292,14 @@
         {% if j.event.lokasi %}
         <div class="info-box">
           <strong>{{ t('Lokasi / tautan meeting') }}</strong>
-          {% if j.event.lokasi.startswith('http') %}<a href="{{ j.event.lokasi }}" target="_blank" rel="noopener">{{ j.event.lokasi }}</a>{% else %}<span>{{ j.event.lokasi }}</span>{% endif %}
+          {% if j.event.lokasi.startswith('http') %}
+          <a href="{{ j.event.lokasi }}" target="_blank" rel="noopener">{{ j.event.lokasi }}</a>
+          {# Tombol salin hanya berguna untuk tautan, bukan lokasi fisik. #}
           <button type="button" class="copy-btn" data-copy="{{ j.event.lokasi }}">{{ t('Salin Tautan') }}</button>
           <span class="copy-status" aria-live="polite"></span>
+          {% else %}
+          <span>{{ j.event.lokasi }}</span>
+          {% endif %}
         </div>
         {% endif %}
         <div class="journey__links">

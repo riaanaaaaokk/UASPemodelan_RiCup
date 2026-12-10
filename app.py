@@ -7,6 +7,7 @@ from bson import ObjectId
 from db import col
 
 from i18n import display_label, get_lang, translate
+from timeutil import to_local
 from models.user import get_user_by_id
 from routes import auth, home, master, participants, payments, documents, notifications, reviews, reports, materials, attendance
 from routes.notifications import attach_targets, localize_notification
@@ -16,11 +17,12 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Versi aset dari mtime berkas frontend (CSS + template), agar browser memuat
 # tampilan terbaru setelah diubah tanpa perlu hard refresh.
 CSS_PATH = os.path.join(BASE_DIR, "static", "css", "style.css")
+JS_PATH = os.path.join(BASE_DIR, "static", "js", "app.js")
 _TEMPLATE_DIR = os.path.join(BASE_DIR, "templates")
 
 def _asset_version():
     newest = 0.0
-    for path in (CSS_PATH, os.path.join(_TEMPLATE_DIR, "base.html")):
+    for path in (CSS_PATH, JS_PATH, os.path.join(_TEMPLATE_DIR, "base.html")):
         if os.path.exists(path):
             newest = max(newest, os.path.getmtime(path))
     return str(int(newest)) if newest else "1"
@@ -67,6 +69,8 @@ def create_app():
     app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"), static_folder=os.path.join(BASE_DIR, "static"))
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-ganti-saat-deploy")
     app.config["MAX_CONTENT_LENGTH"] = 11 * 1024 * 1024  # 10 MB per uploaded file plus multipart overhead
+    # Suntingan template langsung terpakai tanpa restart server (flask run tanpa --debug).
+    app.config["TEMPLATES_AUTO_RELOAD"] = True
 
     login_manager.init_app(app)
     login_manager.login_message_category = "error"
@@ -99,11 +103,14 @@ def create_app():
 
     @app.template_filter("waktu")
     def format_waktu(value, fmt="%Y-%m-%d %H:%M"):
-        """Format datetime dengan aman (tahan nilai None/string)."""
+        """Format datetime dengan aman (tahan nilai None/string).
+
+        Nilai tersimpan adalah UTC; tampilkan dalam waktu lokal admin.
+        """
         if not value:
             return "-"
         if hasattr(value, "strftime"):
-            return value.strftime(fmt)
+            return to_local(value).strftime(fmt)
         return str(value)
 
     @app.errorhandler(400)

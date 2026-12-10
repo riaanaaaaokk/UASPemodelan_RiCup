@@ -1,14 +1,19 @@
 """Halaman admin untuk memantau dan mencatat check-in peserta."""
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
 from bson import ObjectId
 from db import col
+from i18n import get_lang, translate
 from middleware import role_required
 from models.attendance import get_attendance, mark_attendance
 from routes.master import required_record
 
 bp = Blueprint("attendance", __name__)
+
+
+def _t(key, **kwargs):
+    return translate(key, get_lang(session), **kwargs)
 
 
 def admin(view):
@@ -28,6 +33,7 @@ def index():
 
     events = list(col("events").find({}, {"judul": 1, "tanggal": 1, "jenis": 1}).sort(
         [("tanggal", -1), ("_id", -1)]))
+    present_by_event = _present_by_event()
 
     groups = []
     for event in events:
@@ -44,13 +50,16 @@ def index():
                      .sort([("tanggal_daftar", -1), ("_id", -1)])
                      .skip((page - 1) * per_page).limit(per_page))
         groups.append({"event": event, "rows": items, "page": page, "pages": pages,
-                       "total": total, "preview": preview})
+                       "total": total, "preview": preview,
+                       "waiting": max(0, total - present_by_event.get(event["_id"], 0))})
+
+    # Kegiatan yang masih punya peserta belum check-in tampil lebih dulu.
+    groups.sort(key=lambda group: group["waiting"], reverse=True)
 
     rows = [item for group in groups for item in group["rows"]]
     return render_template(
         "attendance/index.html",
         groups=groups,
-        present_by_event=_present_by_event(),
         users={user["_id"]: user for user in col("users").find(
             {"_id": {"$in": [row["user_id"] for row in rows]}}, {"nama": 1, "email": 1})},
         attendance_by_registration={record["registration_id"]: record for record in col("attendance").find(
@@ -92,7 +101,7 @@ def check_in(registration_id):
         flash(_t("msg_registration_not_eligible"), "error")
         return kembali()
     flash(
-        "Check-in sudah tercatat sebelumnya." if already_checked_in else "Check-in berhasil dicatat.",
+        _t("msg_checkin_exists") if already_checked_in else _t("msg_checkin_saved"),
         "success",
     )
     # Kembali ke panel kegiatan yang sedang dibuka.

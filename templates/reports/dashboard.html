@@ -18,11 +18,4 @@
   <td><a href="{{ url_for('reports.report', event_id=row.event._id) }}">{{ t('Lihat') }}</a></td>
 </tr>{% else %}<tr><td colspan="10">{{ t('Belum ada kegiatan.') }}</td></tr>{% endfor %}
 </tbody></table></div>
-
-<h2>{{ t('Peserta yang disetujui per kegiatan') }}</h2>
-{% for event in events if approved_by_event.get(event._id) %}
-<details class="accordion"><summary>{{ event.judul }} ({{ approved_by_event[event._id]|length }} {{ t('peserta') }})</summary>
-<ul>{% for person in approved_by_event[event._id] %}<li>{{ person.nama }} — {{ person.email }}</li>{% endfor %}</ul>
-</details>
-{% else %}<p>{{ t('Belum ada pendaftaran yang disetujui.') }}</p>{% endfor %}
 {% endblock %}

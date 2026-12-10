@@ -19,7 +19,7 @@ def admin(view):
 
 
 def admin_overview(today):
-    """Data ringkasan untuk beranda admin: total, status pendaftaran, tabel kegiatan, peserta disetujui."""
+    """Data ringkasan untuk beranda admin: total, status pendaftaran, dan tabel kegiatan."""
     totals = {name: col(name).count_documents(query) for name, query in (
         ("events", {}), ("users", {"role": "peserta"}), ("speakers", {}))}
     statuses = {status: col("registrations").count_documents({"status": status})
@@ -27,10 +27,9 @@ def admin_overview(today):
     events = list(col("events").find({}, {"judul": 1, "jenis": 1, "tanggal": 1}).sort("tanggal", -1))
     registrations = list(col("registrations").find({}, {"event_id": 1, "user_id": 1, "status": 1}))
     certificates = list(col("certificates").find({}, {"registration_id": 1}))
-    users = {u["_id"]: u for u in col("users").find({"_id": {"$in": [r["user_id"] for r in registrations]}}, {"nama": 1, "email": 1})}
     certified = {c["registration_id"] for c in certificates}
 
-    rows, approved_by_event = [], {}
+    rows = []
     for event in events:
         mine = [r for r in registrations if r["event_id"] == event["_id"]]
         approved = [r for r in mine if r["status"] == "diterima"]
@@ -48,11 +47,8 @@ def admin_overview(today):
                      "menunggu": sum(r["status"] == "menunggu" for r in mine),
                      "ditolak": sum(r["status"] == "ditolak" for r in mine),
                      "sertifikat": issued, "materi": f"{materials_total}/{speakers_total}", "state": state})
-        if approved:
-            approved_by_event[event["_id"]] = [users[r["user_id"]] for r in approved if r["user_id"] in users]
 
-    return {"totals": totals, "statuses": statuses, "rows": rows,
-            "approved_by_event": approved_by_event, "events": events}
+    return {"totals": totals, "statuses": statuses, "rows": rows}
 
 
 def report_rows(event_id):

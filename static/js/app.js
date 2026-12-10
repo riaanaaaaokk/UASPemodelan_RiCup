@@ -6,8 +6,22 @@
 document.querySelectorAll('form').forEach(function (f) {
       f.addEventListener('submit', function (e) {
         if (e.defaultPrevented) return;
-        var b = f.querySelector('button[type="submit"], button:not([type])');
-        if (b && !f.dataset.sent) { f.dataset.sent = '1'; b.disabled = true; b.dataset.label = b.textContent; b.textContent = (window.RICUP_I18N && window.RICUP_I18N.processing) || 'Memproses...'; }
+        var b = e.submitter || f.querySelector('button[type="submit"], button:not([type])');
+        if (!b || f.dataset.sent) return;
+        f.dataset.sent = '1';
+        /* Tombol yang dinonaktifkan tidak ikut terkirim. Salin name/value tombol
+           penekan ke input tersembunyi agar aksi seperti "Sahkan pembayaran"
+           tetap sampai ke server. */
+        if (b.name) {
+          var mirror = document.createElement('input');
+          mirror.type = 'hidden';
+          mirror.name = b.name;
+          mirror.value = b.value;
+          f.appendChild(mirror);
+        }
+        b.disabled = true;
+        b.dataset.label = b.textContent;
+        b.textContent = (window.RICUP_I18N && window.RICUP_I18N.processing) || 'Memproses...';
       });
     });
 
@@ -226,5 +240,82 @@ document.querySelectorAll('form').forEach(function (f) {
 
         render();
       });
+    })();
+
+/* ---- Daftar admin (pembayaran & kehadiran): saringan tingkat kegiatan
+   (semua / masih ada antrean / selesai). Kegiatan berantrean langsung dibuka
+   agar admin tidak perlu klik dua kali. ---- */
+    (function () {
+      var boards = document.querySelectorAll('[data-filter-board]');
+      if (!boards.length) return;
+
+      Array.prototype.forEach.call(boards, function (board) {
+        var tabs = Array.prototype.slice.call(board.querySelectorAll('[data-board-filter]'));
+        var items = Array.prototype.slice.call(board.querySelectorAll('[data-board-state]'));
+        var empty = board.querySelector('[data-board-empty]');
+        if (!tabs.length || !items.length) return;
+
+        function render() {
+          var active = tabs.filter(function (tab) {
+            return tab.getAttribute('aria-pressed') === 'true';
+          })[0] || tabs[0];
+          var filter = active.getAttribute('data-board-filter') || 'all';
+          var shown = 0;
+          var visibleDetails = [];
+
+          items.forEach(function (item) {
+            var visible = filter === 'all' || item.getAttribute('data-board-state') === filter;
+            item.hidden = !visible;
+            if (!visible) return;
+            shown += 1;
+            if (item.tagName === 'DETAILS') visibleDetails.push(item);
+            if (filter === 'queue' && item.tagName === 'DETAILS') item.open = true;
+          });
+
+          /* Halaman tidak boleh tampil kosong: buka kegiatan teratas bila belum ada yang terbuka. */
+          if (visibleDetails.length && !visibleDetails.some(function (item) { return item.open; })) {
+            visibleDetails[0].open = true;
+          }
+
+          if (empty) {
+            empty.hidden = items.length === 0 || shown > 0;
+            if (!empty.hidden) empty.textContent = active.getAttribute('data-empty') || '';
+          }
+        }
+
+        tabs.forEach(function (tab) {
+          tab.addEventListener('click', function () {
+            tabs.forEach(function (other) {
+              other.setAttribute('aria-pressed', other === tab ? 'true' : 'false');
+            });
+            render();
+          });
+        });
+
+        render();
+      });
+    })();
+
+/* ---- Beranda publik: reveal dua arah — muncul saat masuk viewport, memudar saat
+   keluar lagi ketika pengguna menggulir ke atas. Observer sengaja tidak pernah
+   di-unobserve agar kelas dapat dilepas dan dipasang kembali. ---- */
+    (function () {
+      var targets = document.querySelectorAll('.scroll-reveal');
+      if (!targets.length) return;
+
+      document.documentElement.classList.add('reveal-ready');
+
+      if (!('IntersectionObserver' in window)) {
+        Array.prototype.forEach.call(targets, function (el) { el.classList.add('is-visible'); });
+        return;
+      }
+
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          entry.target.classList.toggle('is-visible', entry.isIntersecting);
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+
+      Array.prototype.forEach.call(targets, function (el) { observer.observe(el); });
     })();
 })();

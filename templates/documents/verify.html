@@ -2,5 +2,5 @@
 {% block content %}
 <h1>{{ t('Validasi sertifikat') }}</h1>
 <p>{{ t('Sertifikat ini tercatat di sistem.') }}</p>
-<dl><dt>{{ t('Nomor') }}</dt><dd>{{ certificate.nomor }}</dd><dt>{{ t('participant_label') }}</dt><dd>{{ user.nama }}</dd><dt>{{ t('Kegiatan') }}</dt><dd>{{ event.judul }}</dd><dt>{{ t('Tanggal kegiatan') }}</dt><dd>{{ event.tanggal }}</dd><dt>{{ t('Tanggal terbit') }}</dt><dd>{{ certificate.tanggal_terbit.strftime('%Y-%m-%d') }}</dd></dl>
+<dl><dt>{{ t('Nomor') }}</dt><dd>{{ certificate.nomor }}</dd><dt>{{ t('participant_label') }}</dt><dd>{{ user.nama }}</dd><dt>{{ t('Kegiatan') }}</dt><dd>{{ event.judul }}</dd><dt>{{ t('Tanggal kegiatan') }}</dt><dd>{{ event.tanggal }}</dd><dt>{{ t('Tanggal terbit') }}</dt><dd>{{ tanggal_panjang(certificate.tanggal_terbit|waktu('%Y-%m-%d')) }}</dd></dl>
 {% endblock %}

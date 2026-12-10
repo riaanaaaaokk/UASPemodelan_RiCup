@@ -167,7 +167,7 @@ class ReportRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Events", response.data)
         self.assertIn(b"Faculty of Science and Technology", response.data)
-        self.assertIn(b"Title", response.data)
+        self.assertIn(b"Search event title", response.data)
         self.assertIn(b"events found.", response.data)
         for key in (b"events_page_title", b"events_filter_title",
                     b"events_search", b"events_result_count", b"events_no_results"):

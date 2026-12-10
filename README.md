@@ -105,29 +105,71 @@ pembayaran dengan bukti transfer, dan sertifikat.
 ## Menjalankan pengujian
 
 ```powershell
+# 1) Unit + integrasi + browser (tanpa MongoDB, tanpa jaringan)
 .\.venv\Scripts\python.exe -m unittest discover -s tests -q
+
+# 2) Hanya tes browser (Playwright/Chromium)
+.\.venv\Scripts\python.exe -m unittest tests.test_e2e_browser -v
+
+# 3) Tambahan: terhadap MongoDB Atlas sungguhan (database sementara, dihapus otomatis)
+$env:RICUP_LIVE_DB = "1"
+.\.venv\Scripts\python.exe -m unittest tests.test_mongodb_live -v
 ```
 
-Saat ini **35 test** di 7 berkas:
+Saat ini **136 test** di 11 berkas:
 
-| Berkas | Cakupan |
-| --- | --- |
-| `test_attendance.py` | perhitungan kehadiran |
-| `test_attendance_routes.py` | route check-in |
-| `test_certificate_routes.py` | penerbitan & unduh sertifikat |
-| `test_documents.py` | validasi PDF, kartu peserta, makalah |
-| `test_event_posters.py` | unggah poster kegiatan |
-| `test_i18n.py` | keseimbangan kunci ID/EN & kunci di template |
-| `test_reports.py` | laporan, ekspor, hapus kegiatan |
+| Berkas | Test | Cakupan |
+| --- | --- | --- |
+| `test_unit_core.py` | 31 | i18n, format tanggal, konvensi waktu, id, kontrak basis data tiruan |
+| `test_integration_admin.py` | 38 | halaman admin/peserta lewat HTTP, verifikasi, check-in, pendaftaran, hak akses, pagination, smoke |
+| `test_e2e_browser.py` | 27 | filter tab, akordeon, form kegiatan, alur daftar & ulasan, notifikasi, keyboard, layout 390px, sidebar, tombol salin, animasi gulir, kebersihan konsol & struktur a11y |
+| `test_mongodb_live.py` | 12 | baca/tulis MongoDB & GridFS sungguhan, index unik, ekspor laporan |
+| `test_i18n.py` | 8 | keseimbangan kunci ID/EN & kunci di template |
+| `test_reports.py` | 9 | laporan, ekspor, hapus kegiatan |
+| `test_certificate_routes.py` | 6 | penerbitan & unduh sertifikat |
+| `test_attendance.py` | 4 | model kehadiran |
+| `test_documents.py` | 4 | validasi PDF, kartu peserta, makalah |
+| `test_event_posters.py` | 3 | unggah poster kegiatan |
+| `test_attendance_routes.py` | 1 | route check-in |
 
-Test memakai **test double** (FakeCollection) untuk MongoDB. Batasannya: tidak ada
-`.aggregate`, `find_one` hanya satu argumen posisional, `find` tanpa argumen projection,
-dan `tanggal_daftar` bisa berupa string. Kode harus tetap kompatibel dengan batasan ini.
+Perkakas uji ada di `tests/support.py`:
+
+- `FakeDB` / `Collection` / `Cursor` — MongoDB tiruan (projection, `$in/$regex/$or/$ne/$gte/$lte`,
+  `sort/skip/limit`, `$set/$inc/$unset`, upsert, `distinct`, `delete_*`), dipasang ke seluruh
+  modul lewat `Harness`.
+- `demo_data()` — fixture satu kegiatan berantrean, satu selesai, satu tanpa bukti.
+- Tes browser menjalankan aplikasi Flask di port acak dalam proses tes (tetap memakai `FakeDB`),
+  jadi tidak menyentuh database kerja.
+- Tes MongoDB sungguhan memakai `<MONGO_DB>_livetest` dan menghapusnya di akhir; tidak pernah
+  menulis ke database kerja.
+
+> Tes browser otomatis **di-skip** bila Playwright belum terpasang
+> (`pip install -r requirements-dev.txt` lalu `python -m playwright install chromium`).
+> Tes MongoDB sungguhan juga **di-skip** kecuali `RICUP_LIVE_DB=1`.
 
 > Jika sebuah test gagal, tentukan dulu apakah itu bug nyata atau test double yang usang.
 > **Jangan melonggarkan validasi aplikasi hanya agar test lama lulus** — perbaiki test-nya.
 
 `pytest` tidak dipakai; gunakan `unittest` bawaan.
+
+---
+
+## Konvensi waktu
+
+**Simpan UTC, tampilkan waktu lokal.** Semua penulisan stempel waktu memakai
+`timeutil.now()` (UTC aware); template memakai filter `|waktu` yang mengubahnya
+ke zona waktu server sebelum diformat.
+
+- `timeutil.py` — `now()`, `today()`, `as_utc()`, `to_local()`.
+- `migrate_time_utc.py` — migrasi satu kali untuk data lama yang terlanjur
+  disimpan sebagai waktu lokal. Aman diulang (penanda di koleksi `meta`),
+  membuat backup JSON di `backups/`, dan tidak menyentuh `attendance.checked_in_at`
+  yang sejak awal sudah UTC.
+
+```powershell
+.\.venv\Scripts\python.exe migrate_time_utc.py            # ringkasan saja
+.\.venv\Scripts\python.exe migrate_time_utc.py --apply    # tulis + backup
+```
 
 ---
 

@@ -5,6 +5,7 @@ from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 
 from db import col
+from timeutil import now
 
 
 def _object_id(value):
@@ -25,7 +26,7 @@ def mark_attendance(registration_id, checked_in_by):
         "registration_id": registration_id,
         "event_id": registration["event_id"],
         "user_id": registration["user_id"],
-        "checked_in_at": datetime.now(timezone.utc),
+        "checked_in_at": now(),
         "checked_in_by": checked_in_by,
     }
     try:

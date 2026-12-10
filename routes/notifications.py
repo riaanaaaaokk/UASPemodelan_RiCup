@@ -7,6 +7,7 @@ from flask_login import current_user, login_required
 
 from db import col
 from i18n import get_lang, translate
+from timeutil import now
 
 bp = Blueprint("notifications", __name__)
 
@@ -97,7 +98,7 @@ def localize_notification(item, lang):
 
 def add_notification(user_id, title, message, kind, reference_id=None):
     col("notifications").insert_one({"user_id": ObjectId(user_id), "kind": kind, "pesan": message,
-                                      "judul": title, "dibaca": False, "tanggal": datetime.now(),
+                                      "judul": title, "dibaca": False, "tanggal": now(),
                                       "reference_id": reference_id})
 
 

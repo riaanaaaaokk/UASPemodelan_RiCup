@@ -8,6 +8,7 @@ from flask_login import current_user, login_required
 from db import col
 from i18n import get_lang, translate
 from routes.master import required_record
+from timeutil import now
 
 bp = Blueprint("reviews", __name__)
 
@@ -39,7 +40,7 @@ def submit(event_id):
         flash(_t("msg_comment_too_long"), "error")
         return tujuan
     col("reviews").update_one({"event_id": event["_id"], "user_id": ObjectId(current_user.id)},
-                               {"$set": {"rating": rating, "komentar": comment, "tanggal": datetime.now()}},
+                               {"$set": {"rating": rating, "komentar": comment, "tanggal": now()}},
                                upsert=True)
     flash(_t("msg_review_saved"), "success")
     return redirect(url_for("master.event_detail", event_id=event_id))

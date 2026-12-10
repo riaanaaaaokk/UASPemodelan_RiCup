@@ -11,6 +11,7 @@ from db import col, database
 from i18n import get_lang, translate
 from middleware import role_required
 from routes.master import oid, required_record
+from timeutil import now
 
 bp = Blueprint("materials", __name__)
 files = GridFS(database, collection="material_files")
@@ -67,7 +68,7 @@ def upload(event_id):
     file_id = files.put(content, content_type="application/pdf")
     col("materials").replace_one({"event_id": event["_id"], "speaker_id": speaker_id}, {
         "event_id": event["_id"], "speaker_id": speaker_id, "judul": title,
-        "file_id": file_id, "tanggal_upload": datetime.now()}, upsert=True)
+        "file_id": file_id, "tanggal_upload": now()}, upsert=True)
     if old:
         files.delete(old["file_id"])
     flash(_t("msg_material_uploaded"), "success")

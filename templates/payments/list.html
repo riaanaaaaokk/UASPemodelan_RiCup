@@ -1,129 +1,155 @@
 {% extends "base.html" %}
 {% block content %}
+{% set queued_groups = groups|selectattr('waiting')|list %}
+{% set done_groups = groups|rejectattr('waiting')|list %}
+{% set ordered_groups = (queued_groups|sort(attribute='waiting', reverse=True)|list) + done_groups %}
 <div class="page-heading">
-  <div>
-    <h1>{{ t('payment_grouped_title') }}</h1>
-    <p class="hint">{{ t('payment_grouped_hint') }}</p>
-  </div>
+  <h1>{{ t('payment_grouped_title') }}</h1>
 </div>
 
-{% for group in groups %}
-{% set event = group.event %}
-<details class="panel-card event-accordion" data-group="{{ event._id }}" data-queue>
-  <summary class="event-accordion__summary">
-    <span class="event-accordion__chevron" aria-hidden="true">
-      <svg viewBox="0 0 24 24" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-    </span>
-    <span class="event-accordion__main">
-      <span class="event-accordion__title">{{ event.judul }}</span>
-      <span class="event-accordion__meta">
-        {{ event.tanggal }} &middot; {{ display_label(event.jenis) }} &middot;
-        {{ t('payment_total', total=group.total) }}
-      </span>
-    </span>
-    <span class="event-accordion__badges">
-      {% if group.waiting %}
-        <span class="badge badge--danger" title="{{ t('payment_waiting', count=group.waiting) }}">{{ group.waiting }}</span>
-      {% else %}
-        <span class="badge badge--ok event-accordion__done">&#10003;</span>
-      {% endif %}
-    </span>
-  </summary>
-
-  <div class="event-accordion__body">
-    {% if group.rows %}
-    <div class="event-accordion__toolbar queue-toolbar">
-      {% if group.waiting %}
-        <span class="hint">{{ t('payment_waiting', count=group.waiting) }}</span>
-      {% else %}
-        <span class="hint">{{ t('payment_all_handled') }}</span>
-      {% endif %}
-      {% if group.rows|length > group.preview %}
-      <button class="link-button" type="button" data-collapse-toggle
-              data-label-more="{{ t('Lihat semua') }}" data-label-less="{{ t('Sembunyikan') }}" hidden>
-        {{ t('Lihat semua') }}
-      </button>
-      {% endif %}
-    </div>
-    {% endif %}
-
-    {% if group.rows %}
-    <div class="queue-tabs" role="group" aria-label="{{ t('Filter status pembayaran') }}">
-      <button type="button" class="queue-tab" aria-pressed="true" data-status-filter="all">{{ t('Semua') }}</button>
-      <button type="button" class="queue-tab" aria-pressed="false" data-status-filter="menunggu">{{ t('Menunggu') }}</button>
-      <button type="button" class="queue-tab" aria-pressed="false" data-status-filter="diterima">{{ t('Diterima') }}</button>
-      <button type="button" class="queue-tab" aria-pressed="false" data-status-filter="ditolak">{{ t('Ditolak') }}</button>
-    </div>
-
-    <div class="table-scroll">
-      <table class="registration-table queue-table">
-        <thead>
-          <tr>
-            <th>{{ t('Peserta') }}</th>
-            <th>{{ t('Diunggah') }}</th>
-            <th>{{ t('Status') }}</th>
-            <th>{{ t('Tinjau bukti') }}</th>
-          </tr>
-        </thead>
-        <tbody data-collapse-list data-preview="{{ group.preview }}">
-          {% for item in group.rows %}
-          {% set reg = registrations.get(item.registration_id) %}
-          <tr data-status="{{ item.status }}">
-            <td data-label="{{ t('Peserta') }}">
-              <span class="cell-person">{{ users[reg.user_id].nama if reg and reg.user_id in users else '-' }}</span>
-              <span class="hint cell-person__meta">{{ users[reg.user_id].email if reg and reg.user_id in users else '' }}</span>
-            </td>
-            <td data-label="{{ t('Diunggah') }}">{{ item.tanggal_upload|waktu }}</td>
-            <td data-label="{{ t('Status') }}">
-              {% if item.status == 'diterima' %}
-                <span class="badge badge--success">{{ display_label(item.status) }}</span>
-              {% elif item.status == 'ditolak' %}
-                <span class="badge badge--danger">{{ display_label(item.status) }}</span>
-              {% else %}
-                <span class="badge badge--warn">{{ display_label(item.status) }}</span>
-              {% endif %}
-            </td>
-            <td data-label="{{ t('Tinjau bukti') }}">
-              {% if item.status == 'menunggu' %}
-              <details class="row-menu">
-                <summary class="row-menu__trigger">{{ t('Tinjau bukti') }}</summary>
-                <div class="row-menu__panel">
-                  <a class="row-menu__link" href="{{ url_for('payments.photo', payment_id=item._id) }}" target="_blank" rel="noopener">{{ t('Buka bukti pembayaran') }}</a>
-                  <form method="post" action="{{ url_for('payments.verify', payment_id=item._id) }}">
-                    <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
-                    <button name="status" value="diterima" class="btn btn--sm btn--success">{{ t('Sahkan pembayaran') }}</button>
-                  </form>
-                  <form method="post" action="{{ url_for('payments.verify', payment_id=item._id) }}">
-                    <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
-                    <button name="status" value="ditolak" class="btn btn--sm btn--danger">{{ t('Tandai tidak sah') }}</button>
-                  </form>
-                </div>
-              </details>
-              {% else %}
-                <a class="row-menu__link" href="{{ url_for('payments.photo', payment_id=item._id) }}" target="_blank" rel="noopener">{{ t('Lihat bukti') }}</a>
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-          <tr class="queue-empty" data-filter-empty hidden>
-            <td colspan="4"><span class="hint">{{ t('Tidak ada baris dengan status ini di halaman ini.') }}</span></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    {% set page = group.page %}{% set pages = group.pages %}
-    {% with endpoint='payments.payment_list', event=event, label=t('payment_pages') ~ ' ' ~ event.judul %}
-    {% include '_pagination_event.html' %}
-    {% endwith %}
-    {% else %}
-    <p class="hint">{{ t('Belum ada bukti pembayaran.') }}</p>
-    {% endif %}
+{% if groups %}
+<div class="filter-board" data-filter-board>
+  <div class="queue-tabs filter-board__tabs" role="group" aria-label="{{ t('payment_filter_label') }}">
+    <button type="button" class="queue-tab" aria-pressed="true" data-board-filter="all"
+            data-empty="{{ t('payment_filter_empty_all') }}">
+      {{ t('Semua') }}<span class="filter-board__count">{{ groups|length }}</span>
+    </button>
+    <button type="button" class="queue-tab" aria-pressed="false" data-board-filter="queue"
+            data-empty="{{ t('payment_filter_empty_queue') }}">
+      {{ t('payment_filter_queue') }}<span class="filter-board__count">{{ queued_groups|length }}</span>
+    </button>
+    <button type="button" class="queue-tab" aria-pressed="false" data-board-filter="done"
+            data-empty="{{ t('payment_filter_empty_done') }}">
+      {{ t('payment_filter_done') }}<span class="filter-board__count">{{ done_groups|length }}</span>
+    </button>
   </div>
-</details>
+
+  <p class="hint filter-board__empty" data-board-empty hidden></p>
+
+  {% for group in ordered_groups %}
+  {% set event = group.event %}
+  <details class="panel-card event-accordion" data-group="{{ event._id }}" data-queue
+           data-board-state="{{ 'queue' if group.waiting else 'done' }}"{% if group.waiting or loop.first %} open{% endif %}>
+    <summary class="event-accordion__summary">
+      <span class="event-accordion__chevron" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+      </span>
+      <span class="event-accordion__main">
+        <span class="event-accordion__title">{{ event.judul }}</span>
+        <span class="event-accordion__meta">
+          <time datetime="{{ event.tanggal }}">{{ tanggal_panjang(event.tanggal) }}</time>
+          <span aria-hidden="true">&middot;</span>
+          {{ display_label(event.jenis)|title }}
+          {% if group.total %}
+          <span aria-hidden="true">&middot;</span>
+          {{ t('payment_total', total=group.total) }}
+          {% endif %}
+        </span>
+      </span>
+      <span class="event-accordion__badges">
+        {% if group.waiting %}
+          <span class="badge badge--warn">{{ t('payment_status_queue', count=group.waiting) }}</span>
+        {% elif group.total %}
+          <span class="badge badge--success">{{ t('payment_status_verified') }}</span>
+        {% else %}
+          <span class="badge">{{ t('payment_status_empty') }}</span>
+        {% endif %}
+      </span>
+    </summary>
+
+    <div class="event-accordion__body">
+      {% if group.rows %}
+      {% if group.rows|length > group.preview %}
+      <div class="event-accordion__toolbar event-accordion__toolbar--end">
+        <button class="link-button" type="button" data-collapse-toggle
+                data-label-more="{{ t('Lihat semua') }}" data-label-less="{{ t('Sembunyikan') }}" hidden>
+          {{ t('Lihat semua') }}
+        </button>
+      </div>
+      {% endif %}
+
+      <div class="queue-tabs" role="group" aria-label="{{ t('payment_status_filter') }}">
+        <button type="button" class="queue-tab" aria-pressed="true" data-status-filter="all">{{ t('Semua') }}</button>
+        <button type="button" class="queue-tab" aria-pressed="false" data-status-filter="menunggu">{{ t('Menunggu') }}</button>
+        <button type="button" class="queue-tab" aria-pressed="false" data-status-filter="diterima">{{ t('Diterima') }}</button>
+        <button type="button" class="queue-tab" aria-pressed="false" data-status-filter="ditolak">{{ t('Ditolak') }}</button>
+      </div>
+
+      <div class="table-scroll">
+        <table class="registration-table queue-table">
+          <thead>
+            <tr>
+              <th>{{ t('Peserta') }}</th>
+              <th>{{ t('Diunggah') }}</th>
+              <th>{{ t('Status') }}</th>
+              <th>{{ t('payment_review') }}</th>
+            </tr>
+          </thead>
+          <tbody data-collapse-list data-preview="{{ group.preview }}">
+            {% for item in group.rows %}
+            {% set reg = registrations.get(item.registration_id) %}
+            <tr data-status="{{ item.status }}">
+              <td data-label="{{ t('Peserta') }}">
+                <span class="cell-person">{{ users[reg.user_id].nama if reg and reg.user_id in users else '-' }}</span>
+                <span class="hint cell-person__meta">{{ users[reg.user_id].email if reg and reg.user_id in users else '' }}</span>
+              </td>
+              <td data-label="{{ t('Diunggah') }}">
+                {% if item.tanggal_upload %}
+                <time datetime="{{ item.tanggal_upload|waktu('%Y-%m-%dT%H:%M') }}">{{ tanggal_panjang(item.tanggal_upload|waktu('%Y-%m-%d')) }}, {{ item.tanggal_upload|waktu('%H:%M') }}</time>
+                {% else %}-{% endif %}
+              </td>
+              <td data-label="{{ t('Status') }}">
+                {% if item.status == 'diterima' %}
+                  <span class="badge badge--success">{{ display_label(item.status) }}</span>
+                {% elif item.status == 'ditolak' %}
+                  <span class="badge badge--danger">{{ display_label(item.status) }}</span>
+                {% else %}
+                  <span class="badge badge--warn">{{ display_label(item.status) }}</span>
+                {% endif %}
+              </td>
+              <td data-label="{{ t('payment_review') }}">
+                {% if item.status == 'menunggu' %}
+                <details class="row-menu">
+                  <summary class="row-menu__trigger">{{ t('payment_review') }}</summary>
+                  <div class="row-menu__panel">
+                    <a class="row-menu__link" href="{{ url_for('payments.photo', payment_id=item._id) }}" target="_blank" rel="noopener">{{ t('payment_open_proof') }}</a>
+                    <form method="post" action="{{ url_for('payments.verify', payment_id=item._id) }}">
+                      <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+                      <button name="status" value="diterima" class="btn btn--sm btn--success">{{ t('payment_approve') }}</button>
+                    </form>
+                    <form method="post" action="{{ url_for('payments.verify', payment_id=item._id) }}">
+                      <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+                      <button name="status" value="ditolak" class="btn btn--sm btn--danger">{{ t('payment_reject') }}</button>
+                    </form>
+                  </div>
+                </details>
+                {% else %}
+                  <a class="row-menu__link" href="{{ url_for('payments.photo', payment_id=item._id) }}" target="_blank" rel="noopener">{{ t('payment_view_proof') }}</a>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+            <tr class="queue-empty" data-filter-empty hidden>
+              <td colspan="4"><span class="hint">{{ t('payment_rows_empty') }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {% set page = group.page %}{% set pages = group.pages %}
+      {% with endpoint='payments.payment_list', event=event, label=t('payment_pages') ~ ' ' ~ event.judul %}
+      {% include '_pagination_event.html' %}
+      {% endwith %}
+      {% else %}
+      <p class="hint">{{ t('payment_group_empty') }}</p>
+      {% endif %}
+    </div>
+  </details>
+  {% endfor %}
+</div>
 {% else %}
 <section class="panel-card">
   <p class="hint">{{ t('registrations_no_events') }}</p>
 </section>
-{% endfor %}
+{% endif %}
 {% endblock %}

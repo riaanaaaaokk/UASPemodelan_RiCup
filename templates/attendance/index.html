@@ -1,104 +1,145 @@
 {% extends "base.html" %}
 {% block content %}
+{% set queued_groups = groups|selectattr('waiting')|list %}
+{% set done_groups = groups|rejectattr('waiting')|list %}
+{% set ordered_groups = (queued_groups|sort(attribute='waiting', reverse=True)|list) + done_groups %}
 <div class="page-heading">
-  <div>
-    <h1>{{ t('attendance_title') }}</h1>
-    <p class="hint">{{ t('attendance_grouped_hint') }}</p>
-  </div>
+  <h1>{{ t('attendance_title') }}</h1>
 </div>
 
-{% for group in groups %}
-{% set event = group.event %}
-{% set present = present_by_event.get(event._id, 0) %}
-{% set waiting = group.total - present %}
-<details class="panel-card event-accordion" data-group="{{ event._id }}">
-  <summary class="event-accordion__summary">
-    <span class="event-accordion__chevron" aria-hidden="true">
-      <svg viewBox="0 0 24 24" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-    </span>
-    <span class="event-accordion__main">
-      <span class="event-accordion__title">{{ event.judul }}</span>
-      <span class="event-accordion__meta">
-        {{ event.tanggal }} &middot; {{ display_label(event.jenis) }} &middot;
-        {{ t('registrations_total', total=group.total) }}
-      </span>
-    </span>
-    <span class="event-accordion__badges">
-      {% if waiting > 0 %}
-        <span class="badge badge--danger" title="{{ t('attendance_waiting', count=waiting) }}">{{ waiting }}</span>
-      {% else %}
-        <span class="badge badge--ok event-accordion__done">&#10003;</span>
-      {% endif %}
-    </span>
-  </summary>
-
-  <div class="event-accordion__body">
-    <div class="event-accordion__toolbar">
-      {% if waiting > 0 %}
-        <span class="hint">{{ t('attendance_waiting', count=waiting) }}</span>
-      {% else %}
-        <span class="hint">{{ t('attendance_all_present') }}</span>
-      {% endif %}
-      {% if group.rows|length > group.preview %}
-      <button class="link-button" type="button" data-collapse-toggle
-              data-label-more="{{ t('Lihat semua') }}" data-label-less="{{ t('Sembunyikan') }}" hidden>
-        {{ t('Lihat semua') }}
-      </button>
-      {% endif %}
-    </div>
-
-    <div class="table-scroll">
-      <table class="registration-table">
-        <thead>
-          <tr>
-            <th>{{ t('attendance_participant') }}</th>
-            <th>{{ t('attendance_registered') }}</th>
-            <th>{{ t('attendance_status') }}</th>
-            <th>{{ t('attendance_action') }}</th>
-          </tr>
-        </thead>
-        <tbody data-collapse-list data-preview="{{ group.preview }}">
-          {% for item in group.rows %}
-          {% set person = users.get(item.user_id) %}
-          {% set check_in = attendance_by_registration.get(item._id) %}
-          <tr>
-            <td>{{ person.nama if person else '-' }}<br><span class="hint">{{ person.email if person else '' }}</span></td>
-            <td>{{ item.tanggal_daftar|waktu }}</td>
-            <td>
-              {% if check_in %}
-                <span class="badge badge--ok">{{ t('attendance_present_status') }}</span>
-                <br><span class="hint">{{ check_in.checked_in_at|waktu }} UTC</span>
-              {% else %}
-                <span class="badge badge--warn">{{ t('attendance_absent') }}</span>
-              {% endif %}
-            </td>
-            <td>
-              {% if not check_in %}
-              <form method="post" action="{{ url_for('attendance.check_in', registration_id=item._id) }}">
-                <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
-                <button type="submit">{{ t('attendance_check_in') }}</button>
-              </form>
-              {% else %}
-                <span class="hint">&mdash;</span>
-              {% endif %}
-            </td>
-          </tr>
-          {% else %}
-          <tr><td colspan="4"><span class="hint">{{ t('attendance_empty') }}</span></td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-
-    {% set page = group.page %}{% set pages = group.pages %}
-    {% with endpoint='attendance.index', event=event, label=t('attendance_pages') ~ ' ' ~ event.judul %}
-    {% include '_pagination_event.html' %}
-    {% endwith %}
+{% if groups %}
+<div class="filter-board" data-filter-board>
+  <div class="queue-tabs filter-board__tabs" role="group" aria-label="{{ t('attendance_filter_label') }}">
+    <button type="button" class="queue-tab" aria-pressed="true" data-board-filter="all"
+            data-empty="{{ t('attendance_filter_empty_all') }}">
+      {{ t('Semua') }}<span class="filter-board__count">{{ groups|length }}</span>
+    </button>
+    <button type="button" class="queue-tab" aria-pressed="false" data-board-filter="queue"
+            data-empty="{{ t('attendance_filter_empty_queue') }}">
+      {{ t('attendance_filter_queue') }}<span class="filter-board__count">{{ queued_groups|length }}</span>
+    </button>
+    <button type="button" class="queue-tab" aria-pressed="false" data-board-filter="done"
+            data-empty="{{ t('attendance_filter_empty_done') }}">
+      {{ t('attendance_filter_done') }}<span class="filter-board__count">{{ done_groups|length }}</span>
+    </button>
   </div>
-</details>
+
+  <p class="hint filter-board__empty" data-board-empty hidden></p>
+
+  {% for group in ordered_groups %}
+  {% set event = group.event %}
+  <details class="panel-card event-accordion" data-group="{{ event._id }}" data-queue
+           data-board-state="{{ 'queue' if group.waiting else 'done' }}"{% if group.waiting or loop.first %} open{% endif %}>
+    <summary class="event-accordion__summary">
+      <span class="event-accordion__chevron" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+      </span>
+      <span class="event-accordion__main">
+        <span class="event-accordion__title">{{ event.judul }}</span>
+        <span class="event-accordion__meta">
+          <time datetime="{{ event.tanggal }}">{{ tanggal_panjang(event.tanggal) }}</time>
+          <span aria-hidden="true">&middot;</span>
+          {{ display_label(event.jenis)|title }}
+          {% if group.total %}
+          <span aria-hidden="true">&middot;</span>
+          {{ t('registrations_total', total=group.total) }}
+          {% endif %}
+        </span>
+      </span>
+      <span class="event-accordion__badges">
+        {% if group.waiting %}
+          <span class="badge badge--warn">{{ t('attendance_waiting', count=group.waiting) }}</span>
+        {% elif group.total %}
+          <span class="badge badge--success">{{ t('attendance_status_done') }}</span>
+        {% else %}
+          <span class="badge">{{ t('attendance_status_empty') }}</span>
+        {% endif %}
+      </span>
+    </summary>
+
+    <div class="event-accordion__body">
+      {% if group.rows|length > group.preview %}
+      <div class="event-accordion__toolbar event-accordion__toolbar--end">
+        <button class="link-button" type="button" data-collapse-toggle
+                data-label-more="{{ t('Lihat semua') }}" data-label-less="{{ t('Sembunyikan') }}" hidden>
+          {{ t('Lihat semua') }}
+        </button>
+      </div>
+      {% endif %}
+
+      <div class="queue-tabs" role="group" aria-label="{{ t('attendance_status') }}">
+        <button type="button" class="queue-tab" aria-pressed="true" data-status-filter="all">{{ t('Semua') }}</button>
+        <button type="button" class="queue-tab" aria-pressed="false" data-status-filter="belum">{{ t('attendance_absent') }}</button>
+        <button type="button" class="queue-tab" aria-pressed="false" data-status-filter="hadir">{{ t('attendance_present_status') }}</button>
+      </div>
+
+      <div class="table-scroll">
+        <table class="registration-table queue-table attendance-table">
+          <thead>
+            <tr>
+              <th>{{ t('attendance_participant') }}</th>
+              <th>{{ t('attendance_registered') }}</th>
+              <th>{{ t('attendance_status') }}</th>
+              <th>{{ t('attendance_action') }}</th>
+            </tr>
+          </thead>
+          <tbody data-collapse-list data-preview="{{ group.preview }}">
+            {% for item in group.rows %}
+            {% set person = users.get(item.user_id) %}
+            {% set check_in = attendance_by_registration.get(item._id) %}
+            <tr data-status="{{ 'hadir' if check_in else 'belum' }}">
+              <td data-label="{{ t('attendance_participant') }}">
+                <span class="cell-person">{{ person.nama if person else '-' }}</span>
+                <span class="hint cell-person__meta">{{ person.email if person else '' }}</span>
+              </td>
+              <td data-label="{{ t('attendance_registered') }}">
+                {% if item.tanggal_daftar %}
+                <time datetime="{{ item.tanggal_daftar|waktu('%Y-%m-%dT%H:%M') }}">{{ tanggal_panjang(item.tanggal_daftar|waktu('%Y-%m-%d')) }}, {{ item.tanggal_daftar|waktu('%H:%M') }}</time>
+                {% else %}-{% endif %}
+              </td>
+              <td data-label="{{ t('attendance_status') }}">
+                {% if check_in %}
+                  <span class="badge badge--success">{{ t('attendance_present_status') }}</span>
+                  {% if check_in.checked_in_at %}
+                  <span class="hint cell-person__meta">{{ tanggal_panjang(check_in.checked_in_at|waktu('%Y-%m-%d')) }}, {{ check_in.checked_in_at|waktu('%H:%M') }}</span>
+                  {% endif %}
+                {% else %}
+                  <span class="badge badge--warn">{{ t('attendance_absent') }}</span>
+                {% endif %}
+              </td>
+              <td data-label="{{ t('attendance_action') }}">
+                {% if not check_in %}
+                <form method="post" action="{{ url_for('attendance.check_in', registration_id=item._id) }}">
+                  <input type="hidden" name="back" value="{{ request.full_path.rstrip('?') }}">
+                  <button type="submit" class="btn btn--sm btn--outline">{{ t('attendance_check_in') }}</button>
+                </form>
+                {% else %}
+                  <span class="hint">&mdash;</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+            {% if not group.rows %}
+            <tr><td colspan="4"><span class="hint">{{ t('attendance_empty') }}</span></td></tr>
+            {% endif %}
+            <tr class="queue-empty" data-filter-empty hidden>
+              <td colspan="4"><span class="hint">{{ t('attendance_no_rows_status') }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {% set page = group.page %}{% set pages = group.pages %}
+      {% with endpoint='attendance.index', event=event, label=t('attendance_pages') ~ ' ' ~ event.judul %}
+      {% include '_pagination_event.html' %}
+      {% endwith %}
+    </div>
+  </details>
+  {% endfor %}
+</div>
 {% else %}
 <section class="panel-card">
   <p class="hint">{{ t('registrations_no_events') }}</p>
 </section>
-{% endfor %}
+{% endif %}
 {% endblock %}
