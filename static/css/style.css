@@ -498,6 +498,10 @@ td strong, .overview-table__title { font-weight: 700; color: var(--on-bg); }
 .flash.warning, .flash.info { background: var(--warn-bg); color: var(--warn-fg); border-color: #eed9a8; }
 @keyframes slide-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
+/* Hero beranda menarik dirinya ke atas agar menyentuh topbar. Saat ada pesan
+   (mis. "Anda sudah keluar"), tarikan itu dibatalkan supaya pesan tampil utuh. */
+.flash + .landing-hero--bleed { margin-top: 0; }
+
 .empty { padding: 2.2rem 1.5rem; text-align: center; background: var(--surface-muted); border: 1px dashed var(--stroke-strong); border-radius: var(--radius); color: var(--muted); font-size: 0.94rem; }
 .alert-box { padding: 0.8rem 1rem; margin-bottom: 1rem; background: var(--warn-bg); color: var(--warn-fg); border-radius: var(--radius-sm); font-size: 0.92rem; }
 .info-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; padding: 0.65rem 0.85rem; margin: 0.7rem 0; background: var(--surface-muted); border: 1px solid var(--stroke); border-radius: var(--radius-sm); font-size: 0.9rem; }
