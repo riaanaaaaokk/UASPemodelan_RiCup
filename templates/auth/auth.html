@@ -1,4 +1,20 @@
 {% extends "base.html" %}
+{% block auth_backdrop %}
+{% set slides = [
+  ('auth/uin-campus.jpg', 'Gedung Universitas Islam Negeri Syarif Hidayatullah Jakarta'),
+  ('auth/fst-aerial.jpg', 'Fakultas Sains dan Teknologi UIN Jakarta dari udara'),
+  ('auth/uin-sign.jpg', 'Gerbang Universitas Islam Negeri Syarif Hidayatullah Jakarta'),
+  ('auth/saintek-bridge.jpg', 'Area Sains dan Teknologi UIN Jakarta'),
+  ('auth/fst-building.jpg', 'Gedung Fakultas Sains dan Teknologi UIN Jakarta')
+] %}
+<div class="auth-backdrop" aria-hidden="true">
+  {% for file, label in slides %}
+  <div class="auth-backdrop__slide" data-auth-slide="{{ url_for('static', filename='images/' ~ file) }}"
+       style="background-image: url('{{ url_for('static', filename='images/' ~ file) }}')"
+       role="presentation" title="{{ label }}"></div>
+  {% endfor %}
+</div>
+{% endblock %}
 {% block content %}
 
 {%- macro field_icon(name) -%}
@@ -21,8 +37,10 @@
 </span>
 {%- endmacro -%}
 
-<section class="auth-card">
-  <h1>{{ t('login_title') if mode == 'login' else t('register_title') }}</h1>
+<section class="auth-stage auth-stage--{{ mode }}">
+  <div class="auth-stage__group">
+  <section class="auth-card" aria-labelledby="auth-title">
+  <h1 id="auth-title">{{ t('login_title') if mode == 'login' else t('register_title') }}</h1>
 
   <nav class="auth-switch" aria-label="{{ t('nav_login') }} / {{ t('nav_register') }}">
     <a class="auth-switch__option {{ 'is-active' if mode == 'login' }}"
@@ -101,10 +119,68 @@
     <button type="submit">{{ t('btn_register') }}</button>
   </form>
   {% endif %}
-  {% if mode == 'login' %}
-  <p class="auth-foot">{{ t('forgot_password_hint') }}</p>
-  {% else %}
+  {% if mode == 'register' %}
   <p class="auth-foot">{{ t('login_prompt') }} <a href="{{ url_for('auth.login') }}">{{ t('nav_login') }}</a></p>
   {% endif %}
+  </section>
+  </div>
+
+  <aside class="auth-info" id="auth-info" aria-live="polite">
+    <div class="auth-info__inner">
+      <div class="auth-info__panels">
+      <button class="auth-info__close" type="button" data-info-close aria-label="{{ t('nav_close_menu') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M7 7l10 10M17 7 7 17" />
+        </svg>
+      </button>
+
+      <div class="auth-info__body">
+      <div class="auth-info__panel" data-info-panel="privacy" role="region" aria-labelledby="auth-privacy-title">
+        <h2 class="auth-info__title" id="auth-privacy-title">{{ t('auth_privacy_title') }}</h2>
+        <p class="auth-info__lead">{{ t('auth_privacy_lead') }}</p>
+        <dl class="auth-info__facts">
+          <dt>{{ t('auth_privacy_collect_title') }}</dt>
+          <dd>{{ t('auth_privacy_collect_body') }}</dd>
+          <dt>{{ t('auth_privacy_use_title') }}</dt>
+          <dd>{{ t('auth_privacy_use_body') }}</dd>
+          <dt>{{ t('auth_privacy_protect_title') }}</dt>
+          <dd>{{ t('auth_privacy_protect_body') }}</dd>
+          <dt>{{ t('auth_privacy_store_title') }}</dt>
+          <dd>{{ t('auth_privacy_store_body') }}</dd>
+          <dt>{{ t('auth_privacy_rights_title') }}</dt>
+          <dd>{{ t('auth_privacy_rights_body') }}</dd>
+        </dl>
+      </div>
+
+      <div class="auth-info__panel" data-info-panel="help" role="region" aria-labelledby="auth-help-title">
+        <h2 class="auth-info__title" id="auth-help-title">{{ t('auth_help_title') }}</h2>
+        <p class="auth-info__lead">{{ t('auth_help_lead') }}</p>
+        <ol class="auth-steps">
+          <li class="auth-step">
+            <strong>{{ t('auth_help_register_title') }}</strong>
+            <p>{{ t('auth_help_register_body') }}</p>
+          </li>
+          <li class="auth-step">
+            <strong>{{ t('auth_help_login_title') }}</strong>
+            <p>{{ t('auth_help_login_body') }}</p>
+          </li>
+          <li class="auth-step">
+            <strong>{{ t('auth_help_forgot_title') }}</strong>
+            <p>{{ t('auth_help_forgot_body') }}</p>
+          </li>
+        </ol>
+        <p class="auth-info__note">{{ t('auth_help_contact') }}</p>
+      </div>
+      </div>
+      </div>
+    </div>
+  </aside>
 </section>
+
+<footer class="auth-terms" aria-label="{{ t('auth_info_privacy') }} / {{ t('auth_info_help') }}">
+  <nav class="auth-terms__links" aria-label="{{ t('auth_info_privacy') }} / {{ t('auth_info_help') }}">
+    <button type="button" data-info-toggle="privacy" aria-controls="auth-info" aria-expanded="false">{{ t('auth_info_privacy') }}</button>
+    <button type="button" data-info-toggle="help" aria-controls="auth-info" aria-expanded="false">{{ t('auth_info_help') }}</button>
+  </nav>
+</footer>
 {% endblock %}

@@ -318,4 +318,103 @@ document.querySelectorAll('form').forEach(function (f) {
 
       Array.prototype.forEach.call(targets, function (el) { observer.observe(el); });
     })();
+
+/* ---- Autentikasi: latar slideshow memudar, dan satu panel info (privasi/bantuan)
+   yang dibuka satu per satu. Kartu form bergeser ke kiri saat panel terbuka. ---- */
+    (function () {
+      var slides = document.querySelectorAll('[data-auth-slide]');
+      if (!slides.length) return;
+
+      slides[0].classList.add('is-active');
+      if (slides.length > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        var urls = [];
+        Array.prototype.forEach.call(slides, function (slide) {
+          var url = slide.getAttribute('data-auth-slide');
+          if (url) urls.push(url);
+        });
+        var current = 0;
+        var warmNext = function () {
+          if (!urls.length) return;
+          var img = new Image();
+          img.src = urls[(current + 1) % urls.length];
+        };
+        if ('requestIdleCallback' in window) window.requestIdleCallback(warmNext); else setTimeout(warmNext, 1500);
+        setInterval(function () {
+          slides[current].classList.remove('is-active');
+          current = (current + 1) % slides.length;
+          slides[current].classList.add('is-active');
+          warmNext();
+        }, 7200);
+      }
+
+      var stage = document.querySelector('.auth-stage');
+      var info = document.getElementById('auth-info');
+      if (!stage || !info) return;
+      var toggles = document.querySelectorAll('[data-info-toggle]');
+      var panels = info.querySelectorAll('[data-info-panel]');
+      var closeBtn = info.querySelector('[data-info-close]');
+      var panelsBox = info.querySelector('.auth-info__panels') || info;
+      var panelBody = info.querySelector('.auth-info__body');
+      var openKey = null;
+
+      /* Penanda gulir: panel yang isinya lebih panjang dari tingginya memudar di
+         tepi bawah, dan pudarnya hilang setelah sampai dasar. */
+      function syncScrollCue() {
+        if (!panelBody) return;
+        var overflowing = panelBody.scrollHeight - panelBody.clientHeight > 2;
+        var atEnd = panelBody.scrollTop + panelBody.clientHeight >= panelBody.scrollHeight - 4;
+        panelBody.setAttribute('data-overflow', overflowing && !atEnd ? 'true' : 'false');
+      }
+      if (panelBody) {
+        panelBody.addEventListener('scroll', syncScrollCue, { passive: true });
+        window.addEventListener('resize', syncScrollCue);
+      }
+
+      function renderPanel(key) {
+        Array.prototype.forEach.call(panels, function (panel) {
+          panel.hidden = panel.getAttribute('data-info-panel') !== key;
+        });
+        Array.prototype.forEach.call(toggles, function (btn) {
+          btn.setAttribute('aria-expanded', btn.getAttribute('data-info-toggle') === key ? 'true' : 'false');
+        });
+        if (key) {
+          stage.setAttribute('data-info', key);
+          info.setAttribute('data-open', '');
+          panelsBox.setAttribute('role', 'dialog');
+          panelsBox.setAttribute('aria-label', info.querySelector('[data-info-panel="' + key + '"] .auth-info__title').textContent.trim());
+          if (panelBody) { panelBody.scrollTop = 0; syncScrollCue(); }
+        } else {
+          stage.removeAttribute('data-info');
+          info.removeAttribute('data-open');
+          panelsBox.removeAttribute('role');
+          panelsBox.removeAttribute('aria-label');
+        }
+      }
+
+      function closePanel(returnFocus) {
+        var last = openKey;
+        openKey = null;
+        renderPanel(null);
+        if (!returnFocus) return;
+        Array.prototype.forEach.call(toggles, function (btn) {
+          if (btn.getAttribute('data-info-toggle') === last) btn.focus();
+        });
+      }
+
+      Array.prototype.forEach.call(panels, function (panel) { panel.hidden = true; });
+      Array.prototype.forEach.call(toggles, function (btn) {
+        btn.addEventListener('click', function () {
+          var key = btn.getAttribute('data-info-toggle');
+          if (key === openKey) { closePanel(true); return; }
+          openKey = key;
+          renderPanel(key);
+          /* Pindahkan fokus ke tombol tutup panel, lalu kembalikan ke pemicu saat ditutup. */
+          if (closeBtn) closeBtn.focus({ preventScroll: true });
+        });
+      });
+      if (closeBtn) closeBtn.addEventListener('click', function () { closePanel(true); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && openKey) closePanel(true);
+      });
+    })();
 })();

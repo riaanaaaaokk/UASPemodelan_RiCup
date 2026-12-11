@@ -47,6 +47,7 @@
     </span>
   {%- endmacro %}
   <div class="app-shell">
+    {% block auth_backdrop %}{% endblock %}
     {% if current_user.is_authenticated %}
     <aside class="sidebar" id="app-sidebar" aria-label="{{ t('nav_section') }}">
       <a class="brand" href="{{ url_for('home.index') }}">
