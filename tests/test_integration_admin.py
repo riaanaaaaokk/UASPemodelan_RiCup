@@ -355,5 +355,78 @@ class DemoDataPagesTests(PageTestCase):
         self.assertIn("Verifikasi pembayaran", response.get_data(as_text=True))
 
 
+class PeopleRosterTests(PageTestCase):
+    """Halaman "Kelola narasumber dan panitia": daftar, pencarian, dan ubah data."""
+
+    def setUp(self):
+        super().setUp()
+        self.event_id = self.ids["event_queue"]
+        self.url = f"/admin/events/{self.event_id}/people"
+        self.committees = self.harness.db("committees")
+        self.committee_id = self.committees.insert_one(
+            {"event_id": self.event_id, "nama": "Dr. Rina Kartikasari", "jabatan": "Ketua Panitia"}
+        ).inserted_id
+
+    def page(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        return response.get_data(as_text=True)
+
+    def test_roster_lists_committee_with_position_and_actions(self):
+        html = self.page()
+        self.assertIn("Dr. Rina Kartikasari", html)
+        self.assertIn("Ketua Panitia", html)
+        self.assertIn(f"data-action=\"{self.url.replace('/people', '')}/committee/{self.committee_id}/edit\"", html)
+        self.assertIn(f"/committee/{self.committee_id}/delete", html)
+
+    def test_search_filters_on_name_and_position(self):
+        html = self.page()
+        self.assertIn('data-roster-search="committee"', html)
+        self.assertIn('data-search="dr. rina kartikasari ketua panitia"', html)
+        self.assertIn('data-roster-none="committee"', html)
+
+    def test_initials_skip_academic_titles(self):
+        from routes.master import _inisial
+        self.assertEqual(_inisial("Dr. Rina Kartikasari"), "RK")
+        self.assertEqual(_inisial("Budi Santoso, M.Kom."), "BS")
+        self.assertEqual(_inisial("Siti"), "S")
+
+    def test_adding_a_member_returns_to_roster_with_notice(self):
+        response = self.client.post(f"/admin/events/{self.event_id}/committee",
+                                    data={"nama": "Andi Prasetyo", "jabatan": "Koordinator Acara"})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.headers["Location"].endswith(self.url))
+        self.assertIn("Andi Prasetyo", self.page())
+
+    def test_editing_a_member_updates_name_and_position(self):
+        response = self.client.post(
+            f"/admin/events/{self.event_id}/committee/{self.committee_id}/edit",
+            data={"nama": "Rina Kartikasari", "jabatan": "Penanggung Jawab"})
+        self.assertEqual(response.status_code, 302)
+        record = self.committees.find_one({"_id": self.committee_id})
+        self.assertEqual((record["nama"], record["jabatan"]), ("Rina Kartikasari", "Penanggung Jawab"))
+
+    def test_editing_requires_name_and_position(self):
+        response = self.client.post(
+            f"/admin/events/{self.event_id}/committee/{self.committee_id}/edit",
+            data={"nama": "  ", "jabatan": "Ketua Panitia"})
+        self.assertEqual(response.status_code, 302)
+        record = self.committees.find_one({"_id": self.committee_id})
+        self.assertEqual(record["nama"], "Dr. Rina Kartikasari")
+
+    def test_deleting_a_member_removes_it_from_the_roster(self):
+        response = self.client.post(
+            f"/admin/events/{self.event_id}/committee/{self.committee_id}/delete")
+        self.assertEqual(response.status_code, 302)
+        self.assertIsNone(self.committees.find_one({"_id": self.committee_id}))
+        self.assertNotIn("Dr. Rina Kartikasari", self.page())
+
+    def test_empty_roster_offers_one_way_in(self):
+        self.committees.delete_many({"event_id": self.event_id})
+        html = self.page()
+        self.assertIn("Belum ada panitia", html)
+        self.assertEqual(html.count("href=\"#float-add-committee\""), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

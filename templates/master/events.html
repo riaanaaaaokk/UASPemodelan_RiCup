@@ -6,11 +6,12 @@
 {% set q_sampai = filters.get('sampai', '') %}
 {% set q_narasumber = filters.get('narasumber', '') %}
 {% set advanced = (1 if q_dari else 0) + (1 if q_sampai else 0) + (1 if q_narasumber else 0) %}
+{% set admin_view = is_admin %}
 
 <div class="page-head">
   <div>
     <h1 id="events-title">{{ t('nav_events') }}</h1>
-    <p class="page-head__sub">{{ t('events_page_sub') }}</p>
+    <p class="page-head__sub">{{ t('admin_events_sub') if admin_view else t('events_page_sub') }}</p>
   </div>
   {% if current_user.is_authenticated and current_user.is_admin %}
   <a class="btn" href="{{ url_for('master.event_add') }}">{{ t('Susun kegiatan baru') }}</a>
@@ -60,6 +61,71 @@
   <p class="results-count" role="status">{{ t('events_found', count=total) }}</p>
   {% if pages > 1 %}<span class="hint">{{ t('pagination', page=page, pages=pages) }}</span>{% endif %}
 </div>
+
+{% if admin_view %}
+{# Daftar kerja admin: tabel pindai-cepat dengan kolom antrean dan aksi langsung. #}
+{% if items %}
+<div class="table-scroll">
+  <table class="admin-events-table">
+    <thead>
+      <tr>
+        <th scope="col">{{ t('col_event') }}</th>
+        <th scope="col">{{ t('col_schedule') }}</th>
+        <th scope="col">{{ t('col_kind') }}</th>
+        <th scope="col">{{ t('col_fee') }}</th>
+        <th scope="col">{{ t('col_registrants') }}</th>
+        <th scope="col">{{ t('col_queue') }}</th>
+        <th scope="col">{{ t('col_actions') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      {% set lewat = item.tanggal and item.tanggal < today %}
+      <tr>
+        <td class="admin-events-table__event">
+          <a class="admin-events-table__title" href="{{ url_for('master.event_detail', event_id=item._id) }}">{{ item.judul }}</a>
+          {% if item.tema %}<span class="admin-events-table__theme">{{ item.tema }}</span>{% endif %}
+          <span class="admin-events-table__meta">{{ t('col_narasumber') }}: {{ item.narasumber }}</span>
+        </td>
+        <td class="admin-events-table__schedule">
+          <span class="admin-events-table__date">{{ tanggal_panjang(item.tanggal) }}</span>
+          {% if item.waktu_mulai %}<span class="admin-events-table__time">{{ item.waktu_mulai }}{% if item.waktu_selesai %}–{{ item.waktu_selesai }}{% endif %}</span>{% endif %}
+        </td>
+        <td><span class="badge badge--muted">{{ display_label(item.jenis) }}</span></td>
+        <td class="admin-events-table__fee">{% if item.biaya and item.biaya > 0 %}Rp {{ '{:,.0f}'.format(item.biaya|float).replace(',', '.') }}{% else %}{{ t('Gratis') }}{% endif %}</td>
+        <td class="admin-events-table__count">
+          <strong>{{ item.jumlah_pendaftar }}{% if item.kuota %} / {{ item.kuota }}{% endif %}</strong>
+          {% if item.menunggu or item.terima or item.tolak %}
+          <span class="admin-events-table__count-detail">
+            {% if item.menunggu %}<span class="badge badge--warn">{{ item.menunggu }} {{ t('menunggu_short') }}</span>{% endif %}
+            {% if item.terima %}<span class="badge badge--success">{{ item.terima }} {{ t('diterima_short') }}</span>{% endif %}
+            {% if item.tolak %}<span class="badge badge--danger">{{ item.tolak }} {{ t('ditolak_short') }}</span>{% endif %}
+          </span>
+          {% endif %}
+        </td>
+        <td class="admin-events-table__queue">
+          {% if item.menunggu or item.bayar_menunggu %}
+            {% if item.menunggu %}<span class="queue-chip queue-chip--warn">{{ item.menunggu }} {{ t('queue_reg_pending') }}</span>{% endif %}
+            {% if item.bayar_menunggu %}<span class="queue-chip queue-chip--warn">{{ item.bayar_menunggu }} {{ t('queue_pay_pending') }}</span>{% endif %}
+          {% else %}<span class="hint">{{ t('queue_none') }}</span>{% endif %}
+        </td>
+        <td class="admin-events-table__actions">
+          <div class="admin-events-table__actions-inner">
+            <a class="btn btn--sm btn--ghost" href="{{ url_for('master.event_edit', event_id=item._id) }}">{{ t('edit_event') }}</a>
+            <a class="btn btn--sm btn--ghost" href="{{ url_for('master.people', event_id=item._id) }}">{{ t('manage_people') }}</a>
+            <a class="btn btn--sm btn--ghost" href="{{ url_for('master.schedule', event_id=item._id) }}">{{ t('manage_schedule') }}</a>
+            <a class="btn btn--sm btn--ghost" href="{{ url_for('reports.report', event_id=item._id) }}">{{ t('report_event') }}</a>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty" role="status">{{ t('empty_events_admin') }}</div>
+{% endif %}
+{% else %}
 {% if items %}
 <div class="event-catalog" aria-labelledby="events-title">
   {% for item in items %}
@@ -109,6 +175,7 @@
 </div>
 {% else %}
 <div class="empty" role="status">{{ t('Tidak ada kegiatan yang sesuai. Coba ubah filter atau') }} <a href="{{ url_for('master.events') }}">{{ t('reset pencarian') }}</a>.</div>
+{% endif %}
 {% endif %}
 {% with endpoint='master.events', label=t('Halaman') ~ ' ' ~ t('nav_events'), params=filters %}
 {% include '_pagination.html' %}

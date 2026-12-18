@@ -50,3 +50,9 @@ backups/
 
 # Tangkapan layar kerja (referensi & verifikasi)
 shots/
+
+# Dokumen referensi tugas (materi pribadi, tidak untuk repo)
+ref/
+
+# Berkas kunci sementara Microsoft Office
+~$*

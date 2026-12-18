@@ -172,6 +172,7 @@ def category_delete(category_id):
 
 @bp.get("/events")
 def events():
+    is_admin = current_user.is_authenticated and current_user.is_admin
     title = request.args.get("judul", "").strip()[:100]
     category_id = request.args.get("kategori", "").strip()
     date_start = request.args.get("dari", "").strip()
@@ -211,11 +212,26 @@ def events():
         item["kategori_nama"] = categories.get(item.get("kategori_id"), "-")
         item["jumlah_pendaftar"] = col("registrations").count_documents({"event_id": item["_id"]})
         item["kapasitas_terpenuhi"] = item.get("kuota", 0) > 0 and item["jumlah_pendaftar"] >= item["kuota"]
+        if is_admin:
+            item["terima"] = col("registrations").count_documents(
+                {"event_id": item["_id"], "status": "diterima"})
+            item["tolak"] = col("registrations").count_documents(
+                {"event_id": item["_id"], "status": "ditolak"})
+            item["menunggu"] = col("registrations").count_documents(
+                {"event_id": item["_id"], "status": "menunggu"})
+            item["bayar_menunggu"] = col("payments").count_documents(
+                {"registration_id": {"$in": [r["_id"] for r in col("registrations").find(
+                    {"event_id": item["_id"]}, {"_id": 1})]}, "status": "menunggu"})
+            item["sertifikat"] = col("certificates").count_documents(
+                {"event_id": item["_id"]})
+            item["narasumber"] = col("event_speakers").count_documents(
+                {"event_id": item["_id"]})
     filters = {key: value for key, value in (("judul", title), ("kategori", category_id),
                ("dari", date_start), ("sampai", date_end), ("narasumber", speaker)) if value}
     return render_template("master/events.html", items=items, filters=filters,
                            categories=col("categories").find().sort("nama", 1),
-                           page=page, pages=(total + size - 1) // size, total=total)
+                           page=page, pages=(total + size - 1) // size, total=total,
+                           is_admin=is_admin)
 
 
 @bp.route("/admin/events/new", methods=["GET", "POST"])
@@ -237,7 +253,8 @@ def event_add():
             except PyMongoError:
                 delete_event_poster(data.get("poster"))
                 raise
-            return redirect(url_for("master.event_detail", event_id=result.inserted_id))
+            flash(_t("msg_event_created_continue"), "success")
+            return redirect(url_for("master.schedule", event_id=result.inserted_id))
     return render_template("master/event_form.html", item=isian or None,
                            categories=col("categories").find().sort("nama", 1),
                            kategori_grup=categories_payload())
@@ -407,6 +424,8 @@ def event_edit(event_id):
                 raise
             if data.get("poster") != item.get("poster"):
                 delete_event_poster(item.get("poster"))
+            if request.form.get("lanjut_ke") == "schedule":
+                return redirect(url_for("master.schedule", event_id=event_id))
             return redirect(url_for("master.event_detail", event_id=event_id))
     return render_template("master/event_form.html", item=isian or item,
                            categories=col("categories").find().sort("nama", 1),
@@ -606,7 +625,8 @@ def assign_speaker(event_id):
     col("event_speakers").update_one(
         {"event_id": oid(event_id), "speaker_id": person["_id"], "peran": role},
         {"$setOnInsert": {"event_id": oid(event_id), "speaker_id": person["_id"], "peran": role}}, upsert=True)
-    return redirect(url_for("master.schedule", event_id=event_id))
+    flash(_t("msg_speaker_assigned"), "success")
+    return redirect(url_for("master.people", event_id=event_id))
 
 
 @bp.post("/admin/events/<event_id>/speakers/<link_id>/delete")
@@ -614,7 +634,7 @@ def assign_speaker(event_id):
 def unassign_speaker(event_id, link_id):
     required_record("events", event_id)
     col("event_speakers").delete_one({"_id": oid(link_id), "event_id": oid(event_id)})
-    return redirect(url_for("master.schedule", event_id=event_id))
+    return redirect(url_for("master.people", event_id=event_id))
 
 
 @bp.route("/admin/events/<event_id>/schedule", methods=["GET", "POST"])
@@ -640,11 +660,9 @@ def schedule(event_id):
                                      "speaker_id": oid(speaker) if speaker else None,
                                      "moderator_id": oid(moderator) if moderator else None})
         return redirect(url_for("master.schedule", event_id=event_id))
-    links = list(col("event_speakers").find({"event_id": event["_id"]}))
     return render_template("master/schedule.html", event=event,
                            speakers=list(col("speakers").find().sort("nama", 1)),
-                           sessions=col("sessions").find({"event_id": event["_id"]}).sort("waktu_mulai", 1),
-                           links=links, committee=col("committees").find({"event_id": event["_id"]}))
+                           sessions=col("sessions").find({"event_id": event["_id"]}).sort("waktu_mulai", 1))
 
 
 @bp.post("/admin/events/<event_id>/schedule/<session_id>/edit")
@@ -785,6 +803,39 @@ def rundown_import(event_id):
     return redirect(url_for("master.schedule", event_id=event_id))
 
 
+TITLES = {"dr", "drs", "drg", "prof", "ir", "s", "m", "a", "ph", "h", "hj"}
+
+
+def _inisial(nama):
+    """Inisial dua kata pertama, melewati gelar ("Dr.", "M.Kom.")."""
+    words = [w for w in nama.replace(",", " ").split() if w[:1].isalpha() and not w.endswith(".")]
+    words = [w for w in words if w.strip(".").lower() not in TITLES]
+    return "".join(w[0].upper() for w in words[:2]) or "?"
+
+
+@bp.get("/admin/events/<event_id>/people")
+@admin
+def people(event_id):
+    event = required_record("events", event_id)
+    directory = {person["_id"]: person for person in col("speakers").find()}
+    on_duty = []
+    for link in col("event_speakers").find({"event_id": event["_id"]}):
+        person = directory.get(link.get("speaker_id"))
+        if not person:
+            continue
+        on_duty.append({"link_id": link["_id"], "nama": person["nama"], "inisial": _inisial(person["nama"]),
+                        "institusi": person.get("institusi", ""), "peran": link.get("peran", "narasumber")})
+    on_duty.sort(key=lambda row: (row["peran"] != "narasumber", row["nama"].lower()))
+    committee = [{"_id": row["_id"], "nama": row["nama"], "inisial": _inisial(row["nama"]),
+                  "jabatan": row.get("jabatan", "")}
+                 for row in col("committees").find({"event_id": event["_id"]}).sort("nama", 1)]
+    return render_template("master/people.html", event=event,
+                           speakers=list(col("speakers").find().sort("nama", 1)),
+                           on_duty=on_duty, committee=committee,
+                           n_narasumber=sum(1 for row in on_duty if row["peran"] == "narasumber"),
+                           n_moderator=sum(1 for row in on_duty if row["peran"] == "moderator"))
+
+
 @bp.post("/admin/events/<event_id>/committee")
 @admin
 def committee_add(event_id):
@@ -793,12 +844,31 @@ def committee_add(event_id):
     role = request.form.get("jabatan", "").strip()
     if not name:
         flash(_t("msg_name_required"), "error")
-        return redirect(url_for("master.schedule", event_id=event_id))
+        return redirect(url_for("master.people", event_id=event_id))
     if not role:
         flash(_t("msg_role_required"), "error")
-        return redirect(url_for("master.schedule", event_id=event_id))
+        return redirect(url_for("master.people", event_id=event_id))
     col("committees").insert_one({"event_id": oid(event_id), "nama": name, "jabatan": role})
-    return redirect(url_for("master.schedule", event_id=event_id))
+    flash(_t("msg_committee_added", nama=name), "success")
+    return redirect(url_for("master.people", event_id=event_id))
+
+
+@bp.post("/admin/events/<event_id>/committee/<committee_id>/edit")
+@admin
+def committee_edit(event_id, committee_id):
+    required_record("events", event_id)
+    name = request.form.get("nama", "").strip()
+    role = request.form.get("jabatan", "").strip()
+    if not name:
+        flash(_t("msg_name_required"), "error")
+        return redirect(url_for("master.people", event_id=event_id))
+    if not role:
+        flash(_t("msg_role_required"), "error")
+        return redirect(url_for("master.people", event_id=event_id))
+    col("committees").update_one({"_id": oid(committee_id), "event_id": oid(event_id)},
+                                 {"$set": {"nama": name, "jabatan": role}})
+    flash(_t("msg_committee_updated", nama=name), "success")
+    return redirect(url_for("master.people", event_id=event_id))
 
 
 @bp.post("/admin/events/<event_id>/committee/<committee_id>/delete")
@@ -806,4 +876,5 @@ def committee_add(event_id):
 def committee_delete(event_id, committee_id):
     required_record("events", event_id)
     col("committees").delete_one({"_id": oid(committee_id), "event_id": oid(event_id)})
-    return redirect(url_for("master.schedule", event_id=event_id))
+    flash(_t("msg_committee_removed"), "success")
+    return redirect(url_for("master.people", event_id=event_id))

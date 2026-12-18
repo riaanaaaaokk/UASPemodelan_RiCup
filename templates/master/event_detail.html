@@ -25,7 +25,8 @@
   {% if current_user.is_authenticated and current_user.is_admin %}
   <div class="event-admin-actions" aria-label="{{ t('Laporan peserta') }}">
     <a class="btn btn--outline" href="{{ url_for('master.event_edit', event_id=event._id) }}">{{ t('Ubah kegiatan') }}</a>
-    <a class="btn btn--outline" href="{{ url_for('master.schedule', event_id=event._id) }}">{{ t('Kelola rundown, narasumber dan panitia') }}</a>
+    <a class="btn btn--outline" href="{{ url_for('master.people', event_id=event._id) }}">{{ t('manage_people') }}</a>
+    <a class="btn btn--outline" href="{{ url_for('master.schedule', event_id=event._id) }}">{{ t('schedule_page_title') }}</a>
     <a class="btn btn--outline" href="{{ url_for('reports.report', event_id=event._id) }}">{{ t('Laporan peserta') }}</a>
     <a class="btn btn--outline" href="{{ url_for('materials.index', event_id=event._id) }}">{{ t('Materi narasumber') }}</a>
     <form class="event-delete" method="post" action="{{ url_for('master.event_delete', event_id=event._id) }}" onsubmit="return confirm({{ t('Hapus kegiatan ini?')|tojson }})">

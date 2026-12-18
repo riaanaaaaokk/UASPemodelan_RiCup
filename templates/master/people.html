@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% block content %}
+<nav class="back-link">
+  <a href="{{ url_for('master.event_detail', event_id=event._id) }}">← {{ event.judul }}</a>
+</nav>
+<h1>{{ t('people_page_title') }}</h1>
+<p class="page-head__sub">{{ t('people_page_sub') }}</p>
+
+<ul class="roster-stats">
+  <li class="roster-stats__item">
+    <span class="roster-stats__value">{{ n_narasumber }}</span>
+    <span class="roster-stats__label">{{ t('Narasumber') }}</span>
+  </li>
+  <li class="roster-stats__item">
+    <span class="roster-stats__value">{{ n_moderator }}</span>
+    <span class="roster-stats__label">{{ t('Moderator') }}</span>
+  </li>
+  <li class="roster-stats__item">
+    <span class="roster-stats__value">{{ committee|length }}</span>
+    <span class="roster-stats__label">{{ t('Panitia') }}</span>
+  </li>
+</ul>
+
+<div class="roster-panels">
+  <section class="event-panel roster-panel" aria-labelledby="roster-speakers-title">
+    <div class="panel-head">
+      <div class="panel-head__titles">
+        <h2 id="roster-speakers-title">{{ t('Narasumber dan moderator') }}</h2>
+        <p class="panel-head__note">{{ t('people_speakers_note') }}</p>
+      </div>
+      {% if on_duty %}<a class="btn btn--sm" href="#float-assign-speaker">{{ t('btn_add_speaker_role') }}</a>{% endif %}
+    </div>
+
+    {% if on_duty|length > 4 %}
+    <div class="roster-search" role="search">
+      <label class="roster-search__field">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        <input type="search" data-roster-search="speakers" placeholder="{{ t('people_search_speakers') }}"
+               aria-label="{{ t('people_search_speakers') }}" autocomplete="off">
+        <button type="button" class="roster-search__clear" data-roster-clear hidden aria-label="{{ t('people_search_clear') }}">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 7 10 10M17 7 7 17"/></svg>
+        </button>
+      </label>
+      <span class="roster-search__meta" data-roster-meta="speakers" aria-live="polite">
+        {{ on_duty|length }} {{ t('people_people_unit') }}
+      </span>
+    </div>
+    {% endif %}
+
+    <ul class="roster-list" data-roster-list="speakers">
+      {% for person in on_duty %}
+      <li class="roster-row" data-roster-item style="--i: {{ loop.index0 }}" data-search="{{ (person.nama ~ ' ' ~ person.institusi ~ ' ' ~ person.peran)|lower }}">
+        <span class="roster-row__avatar roster-row__avatar--speaker" aria-hidden="true">{{ person.inisial }}</span>
+        <div class="roster-row__body">
+          <p class="roster-row__name">{{ person.nama }}</p>
+          <p class="roster-row__meta">
+            <span class="role-chip role-chip--{{ person.peran }}">{{ display_label(person.peran) }}</span>
+            {% if person.institusi %}<span>{{ person.institusi }}</span>{% endif %}
+          </p>
+        </div>
+        <div class="roster-row__actions">
+          <form method="post" action="{{ url_for('master.unassign_speaker', event_id=event._id, link_id=person.link_id) }}" onsubmit="return confirm({{ t('people_unassign_confirm', nama=person.nama)|tojson }})"><button class="roster-action roster-action--quiet" type="submit" aria-label="{{ t('Lepas') }} {{ person.nama }}">{{ t('Lepas') }}</button></form>
+        </div>
+      </li>
+      {% else %}
+      <li class="roster-empty">
+        <p class="roster-empty__title">{{ t('people_speakers_empty_title') }}</p>
+        <p class="roster-empty__text">{{ t('people_speakers_empty_text') }}</p>
+        <a class="btn btn--sm" href="#float-assign-speaker">{{ t('btn_add_speaker_role') }}</a>
+      </li>
+      {% endfor %}
+      <li class="roster-empty" data-roster-none="speakers" hidden>
+        <p class="roster-empty__title">{{ t('people_no_match_title') }}</p>
+        <p class="roster-empty__text">{{ t('people_no_match_text') }}</p>
+      </li>
+    </ul>
+
+    <p class="roster-panel__foot"><a href="{{ url_for('master.speaker_list') }}">{{ t('speakers_manage_link') }}</a></p>
+  </section>
+
+  <section class="event-panel roster-panel" aria-labelledby="roster-committee-title">
+    <div class="panel-head">
+      <div class="panel-head__titles">
+        <h2 id="roster-committee-title">{{ t('Panitia') }}</h2>
+        <p class="panel-head__note">{{ t('people_committee_note') }}</p>
+      </div>
+      {% if committee %}<a class="btn btn--sm" href="#float-add-committee">{{ t('btn_add_committee') }}</a>{% endif %}
+    </div>
+
+    {% if committee %}
+    <div class="roster-search" role="search">
+      <label class="roster-search__field">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        <input type="search" data-roster-search="committee" placeholder="{{ t('people_search_committee') }}"
+               aria-label="{{ t('people_search_committee') }}" autocomplete="off">
+        <button type="button" class="roster-search__clear" data-roster-clear hidden aria-label="{{ t('people_search_clear') }}">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 7 10 10M17 7 7 17"/></svg>
+        </button>
+      </label>
+      <span class="roster-search__meta" data-roster-meta="committee" aria-live="polite">
+        {{ committee|length }} {{ t('people_people_unit') }}
+      </span>
+    </div>
+    {% endif %}
+
+    <ul class="roster-list" data-roster-list="committee">
+      {% for person in committee %}
+      <li class="roster-row" data-roster-item style="--i: {{ loop.index0 }}" data-search="{{ (person.nama ~ ' ' ~ person.jabatan)|lower }}">
+        <span class="roster-row__avatar" aria-hidden="true">{{ person.inisial }}</span>
+        <div class="roster-row__body">
+          <p class="roster-row__name">{{ person.nama }}</p>
+          <p class="roster-row__meta">{{ person.jabatan }}</p>
+        </div>
+        <div class="roster-row__actions">
+          <button type="button" class="roster-action" data-committee-edit
+                  data-action="{{ url_for('master.committee_edit', event_id=event._id, committee_id=person._id) }}"
+                  data-nama="{{ person.nama }}" data-jabatan="{{ person.jabatan }}"
+                  aria-label="{{ t('Ubah') }} {{ person.nama }}">{{ t('Ubah') }}</button>
+          <form method="post" action="{{ url_for('master.committee_delete', event_id=event._id, committee_id=person._id) }}" onsubmit="return confirm({{ t('people_remove_confirm', nama=person.nama)|tojson }})"><button class="roster-action roster-action--quiet" type="submit" aria-label="{{ t('Hapus') }} {{ person.nama }}">{{ t('Hapus') }}</button></form>
+        </div>
+      </li>
+      {% else %}
+      <li class="roster-empty">
+        <p class="roster-empty__title">{{ t('people_committee_empty_title') }}</p>
+        <p class="roster-empty__text">{{ t('people_committee_empty_text') }}</p>
+        <a class="btn btn--sm" href="#float-add-committee">{{ t('btn_add_committee') }}</a>
+      </li>
+      {% endfor %}
+      <li class="roster-empty" data-roster-none="committee" hidden>
+        <p class="roster-empty__title">{{ t('people_no_match_title') }}</p>
+        <p class="roster-empty__text">{{ t('people_no_match_text') }}</p>
+      </li>
+    </ul>
+  </section>
+</div>
+
+<dialog class="float-form" id="float-assign-speaker" aria-labelledby="float-assign-speaker-title">
+  <form method="post" action="{{ url_for('master.assign_speaker', event_id=event._id) }}">
+    <div class="float-form__head">
+      <h2 id="float-assign-speaker-title">{{ t('people_assign_title') }}</h2>
+      <a class="float-form__close" href="#" aria-label="{{ t('close_label') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 7 10 10M17 7 7 17"/></svg>
+      </a>
+    </div>
+    <label>{{ t('Narasumber') }}
+      <select name="speaker_id" required>{% for person in speakers %}<option value="{{ person._id }}">{{ person.nama }}</option>{% endfor %}</select>
+    </label>
+    <label>{{ t('Peran') }}
+      <select name="peran"><option value="narasumber">{{ t('Narasumber') }}</option><option value="moderator">{{ t('Moderator') }}</option></select>
+    </label>
+    <div class="float-form__actions">
+      <a class="btn btn--ghost" href="#">{{ t('cancel_label') }}</a>
+      <button class="btn">{{ t('Pasangkan') }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="float-form" id="float-add-committee" aria-labelledby="float-add-committee-title">
+  <form method="post" action="{{ url_for('master.committee_add', event_id=event._id) }}">
+    <div class="float-form__head">
+      <h2 id="float-add-committee-title">{{ t('btn_add_committee') }}</h2>
+      <a class="float-form__close" href="#" aria-label="{{ t('close_label') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 7 10 10M17 7 7 17"/></svg>
+      </a>
+    </div>
+    <label>{{ t('Nama') }} <input name="nama" required autocomplete="off"></label>
+    <label>{{ t('Jabatan') }} <input name="jabatan" required autocomplete="off" placeholder="{{ t('people_role_placeholder') }}"></label>
+    <div class="float-form__actions">
+      <a class="btn btn--ghost" href="#">{{ t('cancel_label') }}</a>
+      <button class="btn">{{ t('Tambah') }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="float-form" id="float-edit-committee" aria-labelledby="float-edit-committee-title">
+  <form method="post" id="float-edit-committee-form">
+    <div class="float-form__head">
+      <h2 id="float-edit-committee-title">{{ t('people_edit_committee_title') }}</h2>
+      <a class="float-form__close" href="#" aria-label="{{ t('close_label') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 7 10 10M17 7 7 17"/></svg>
+      </a>
+    </div>
+    <label>{{ t('Nama') }} <input name="nama" required autocomplete="off"></label>
+    <label>{{ t('Jabatan') }} <input name="jabatan" required autocomplete="off"></label>
+    <div class="float-form__actions">
+      <a class="btn btn--ghost" href="#">{{ t('cancel_label') }}</a>
+      <button class="btn">{{ t('Simpan') }}</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var dialog = document.getElementById('float-edit-committee');
+  var form = document.getElementById('float-edit-committee-form');
+  document.querySelectorAll('[data-committee-edit]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      form.action = button.dataset.action;
+      form.elements.nama.value = button.dataset.nama;
+      form.elements.jabatan.value = button.dataset.jabatan;
+      dialog.showModal();
+      form.elements.jabatan.focus();
+      form.elements.jabatan.select();
+    });
+  });
+
+  function filter(group, query) {
+    var list = document.querySelector('[data-roster-list="' + group + '"]');
+    var meta = document.querySelector('[data-roster-meta="' + group + '"]');
+    var none = document.querySelector('[data-roster-none="' + group + '"]');
+    var clear = document.querySelector('[data-roster-search="' + group + '"]').closest('.roster-search').querySelector('[data-roster-clear]');
+    var items = list.querySelectorAll('[data-roster-item]');
+    var needle = query.trim().toLowerCase();
+    var shown = 0;
+    items.forEach(function (item) {
+      var hit = !needle || item.dataset.search.indexOf(needle) !== -1;
+      item.hidden = !hit;
+      if (hit) { shown += 1; }
+    });
+    if (none) {
+      none.hidden = shown !== 0;
+      var text = none.querySelector('.roster-empty__text');
+      if (text && shown === 0) {
+        text.textContent = {{ t('people_no_match_text_for')|tojson }}.replace('%s', query.trim());
+      }
+    }
+    if (meta) {
+      meta.textContent = needle
+        ? shown + ' / ' + items.length + ' ' + {{ t('people_people_unit')|tojson }}
+        : items.length + ' ' + {{ t('people_people_unit')|tojson }};
+    }
+    if (clear) { clear.hidden = !needle; }
+  }
+
+  document.querySelectorAll('[data-roster-search]').forEach(function (input) {
+    input.addEventListener('input', function () { filter(input.dataset.rosterSearch, input.value); });
+    input.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && input.value) {
+        event.stopPropagation();
+        input.value = '';
+        filter(input.dataset.rosterSearch, '');
+      }
+    });
+    var clear = input.closest('.roster-search').querySelector('[data-roster-clear]');
+    if (clear) {
+      clear.addEventListener('click', function () {
+        input.value = '';
+        filter(input.dataset.rosterSearch, '');
+        input.focus();
+      });
+    }
+  });
+})();
+</script>
+{% endblock %}

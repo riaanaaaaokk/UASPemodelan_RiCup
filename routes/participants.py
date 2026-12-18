@@ -192,8 +192,33 @@ def mine():
     materials = {}
     for item in col("materials").find({"event_id": {"$in": event_ids}}).sort("tanggal_upload", -1):
         materials.setdefault(item["event_id"], []).append(item)
+    registrations = _action_first(registrations, events, payments, papers, certificates)
     return render_template("participants/mine.html", items=registrations, events=events, payments=payments,
                            papers=papers, certificates=certificates, materials=materials)
+
+
+def _action_first(registrations, events, payments, papers, certificates):
+    """Urutkan kartu: kegiatan yang menunggu tindakan peserta tampil paling atas."""
+    def rank(item):
+        event = events.get(item["event_id"])
+        payment = payments.get(item["_id"])
+        paper = papers.get(item["_id"])
+        certificate = certificates.get(item["_id"])
+        if certificate:
+            return 4
+        if item["status"] == "ditolak":
+            return 0
+        if event and event.get("biaya", 0) > 0:
+            if payment is None or payment.get("status") == "ditolak":
+                return 1
+            if payment.get("status") != "diterima":
+                return 2
+        if item["status"] == "menunggu":
+            return 2
+        if event and event.get("jenis") == "konferensi" and not paper:
+            return 1
+        return 3
+    return sorted(registrations, key=lambda item: (rank(item), item.get("tanggal_daftar", "")))
 
 
 @bp.get("/my-history")

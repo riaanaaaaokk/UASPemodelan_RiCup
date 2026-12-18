@@ -1632,24 +1632,6 @@ button:not([aria-label]):empty { display: none; }
 .schedule-panel input[required]:invalid:not(:focus) { border-color: #c3cfdf; }
 .schedule-panel input[required]:focus:invalid { border-color: var(--primary); }
 
-.schedule-people { display: grid; margin: 0.5rem 0 0; padding: 0; list-style: none; }
-.schedule-people__item {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 0.4rem 1rem; padding: 0.6rem 0; border-top: 1px solid var(--line-soft);
-}
-.schedule-people__main { display: grid; gap: 0.05rem; min-width: 0; }
-.schedule-people__main strong { font-size: 0.94rem; font-weight: 700; overflow-wrap: anywhere; }
-.schedule-people__main span { color: var(--muted); font-size: 0.84rem; overflow-wrap: anywhere; }
-.schedule-people__item form { margin: 0; }
-.schedule-people__remove button {
-  min-height: 34px; padding: 0.25rem 0.75rem;
-  background: transparent; border-color: var(--stroke-strong);
-  color: var(--muted); font-size: 0.82rem; box-shadow: none;
-}
-.schedule-people__remove button:hover {
-  background: var(--danger-bg); border-color: #f3c9c9; color: var(--danger-fg); box-shadow: none;
-}
-
 @media (max-width: 640px) {
   .rundown { --rundown-time: 6.5rem; }
   .rundown__row, .rundown__form { gap: 0.3rem 0.85rem; }
@@ -2585,3 +2567,243 @@ button:not([aria-label]):empty { display: none; }
 /* Satu tombol per baris kehadiran: bentuk bergaris, ukuran baris, tanpa melebar. */
 .registration-table.queue-table.attendance-table form { margin: 0; }
 .registration-table.queue-table.attendance-table .btn { width: auto; }
+
+/* ==================== Daftar kerja kegiatan (admin) ==================== */
+/* Tabel pindai-cepat untuk admin: judul + antrean + aksi langsung per baris. */
+
+.admin-events-table { min-width: 0; table-layout: fixed; }
+.admin-events-table th, .admin-events-table td { padding: 0.7rem 0.75rem; }
+.admin-events-table th:nth-child(1) { width: 24%; }
+.admin-events-table th:nth-child(2) { width: 15%; }
+.admin-events-table th:nth-child(3) { width: 8rem; }
+.admin-events-table th:nth-child(4) { width: 6.8rem; }
+.admin-events-table th:nth-child(5) { width: 8rem; }
+.admin-events-table th:nth-child(6) { width: 8.4rem; }
+.admin-events-table th:nth-child(7) { width: 10.6rem; }
+.admin-events-table__event { display: flex; flex-direction: column; gap: 0.18rem; }
+.admin-events-table__title { font-weight: 700; color: var(--on-bg); text-decoration: none; line-height: 1.35; }
+.admin-events-table__title:hover { color: var(--primary); text-decoration: underline; }
+.admin-events-table__theme { color: var(--muted); font-size: 0.86rem; line-height: 1.4; }
+.admin-events-table__meta { color: var(--muted-soft); font-size: 0.8rem; }
+.admin-events-table__date { display: block; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin-events-table__time { display: block; color: var(--muted); font-size: 0.84rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin-events-table__fee { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; font-size: 0.88rem; }
+.admin-events-table__count { white-space: nowrap; }
+.admin-events-table__count-detail { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.3rem; }
+.admin-events-table__queue { white-space: normal; }
+.admin-events-table__queue .queue-chip {
+  display: flex; gap: 0.35rem; width: fit-content; padding: 0.1rem 0.5rem;
+  font-size: 0.74rem; border-radius: 8px; line-height: 1.45;
+  background: #fdf3dd; color: var(--warn-fg);
+}
+.admin-events-table__actions-inner { display: flex; flex-direction: column; gap: 0.3rem; }
+.admin-events-table__actions-inner .btn { width: 100%; justify-content: center; padding: 0.25rem 0.35rem; font-size: 0.74rem; min-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.queue-chip {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.12rem 0.55rem; border-radius: var(--radius-pill);
+  background: var(--warn-bg); color: var(--warn-fg);
+  font-size: 0.78rem; font-weight: 700; line-height: 1.6;
+  font-variant-numeric: tabular-nums; white-space: normal;
+}
+.queue-chip + .queue-chip { margin-top: 0.25rem; }
+
+/* ==================== Form kegiatan: 3 bagian bernomor ==================== */
+
+.form__group {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.2rem;
+  margin: 0; padding: 1.15rem 1.25rem 1.3rem;
+  border: 1px solid var(--stroke); border-radius: var(--radius); background: var(--surface);
+  box-shadow: var(--shadow-1); min-width: 0;
+}
+.form__group + .form__group { margin-top: 1.1rem; }
+.form__group legend {
+  padding: 0 0.45rem; margin-left: -0.45rem;
+  font-size: 0.92rem; font-weight: 800; letter-spacing: -0.01em; color: var(--on-bg);
+}
+.form--on-group { max-width: 940px; margin-inline: auto; }
+.form--on-group .form__actions { margin-top: 1.1rem; }
+@media (max-width: 760px) {
+  .form__group { grid-template-columns: minmax(0, 1fr); padding: 1rem; }
+}
+
+/* Field kondisional (mis. batas bayar) tetap menghilang meski CSS form memaksa display. */
+.form label[hidden] { display: none; }
+.form__group label[hidden] { display: none; }
+
+/* Kolom jadwal admin: tanggal satu baris agar baris tabel tidak membengkak. */
+.admin-events-table__date { white-space: nowrap; }
+
+/* ==================== Panel dengan tombol tambah ==================== */
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.panel-head h2 { margin: 0; }
+
+/* ==================== Floating form (dialog) ==================== */
+dialog.float-form {
+  width: min(440px, calc(100vw - 2rem));
+  max-height: calc(100vh - 3rem); overflow-y: auto;
+  margin: auto;
+  padding: 1.25rem 1.35rem 1.1rem;
+  border: 1px solid var(--stroke); border-radius: var(--radius);
+  background: #fff; box-shadow: var(--shadow-3);
+  color: var(--on-bg);
+}
+dialog.float-form::backdrop { background: rgb(15 23 42 / 0.45); }
+.float-form__head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; }
+.float-form__head h2 { margin: 0; font-size: 1.05rem; }
+.float-form__close { display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center; border-radius: 8px; color: var(--muted); font-size: 1.3rem; line-height: 1; text-decoration: none; }
+.float-form__close:hover { background: var(--surface-muted); color: var(--on-bg); }
+.float-form__close:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.float-form__close svg {
+  width: 14px; height: 14px; flex: 0 0 auto;
+  fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round;
+}
+dialog.float-form form { display: grid; gap: 0.8rem; }
+dialog.float-form label { display: grid; gap: 0.3rem; font-size: 0.86rem; font-weight: 700; }
+dialog.float-form input, dialog.float-form select {
+  font: inherit; font-size: 0.95rem; font-weight: 400;
+  min-height: 42px; padding: 0.5rem 0.7rem;
+  border: 1px solid #c3cfdf; border-radius: var(--radius-sm); background: #fff; color: var(--on-bg);
+}
+.float-form__row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.float-form__actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.35rem; padding-top: 0.85rem; border-top: 1px solid var(--stroke); }
+
+/* Cegah grid item melebar melewati lebar dialog. */
+dialog.float-form form { grid-template-columns: minmax(0, 1fr); }
+dialog.float-form .float-form__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+dialog.float-form label, dialog.float-form input, dialog.float-form select { min-width: 0; }
+
+/* ==================== Daftar orang: narsum & panitia ==================== */
+
+/* Ringkasan angka: angka dari data nyata, tanpa kotak dan tanpa ikon hias. */
+.roster-stats {
+  display: flex; flex-wrap: wrap; gap: 0.35rem 2.75rem;
+  margin: 1.15rem 0 0; padding: 0; list-style: none;
+}
+.roster-stats__item { display: flex; align-items: baseline; gap: 0.45rem; }
+.roster-stats__value {
+  font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em;
+  color: var(--navy); font-variant-numeric: tabular-nums; line-height: 1.1;
+}
+.roster-stats__label { color: var(--muted); font-size: 0.88rem; }
+
+/* Dua kolom sejajar di layar lebar; menumpuk di layar sempit. */
+.roster-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.15rem; margin-top: 1.6rem; }
+@media (min-width: 1080px) {
+  .roster-panels { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); align-items: start; }
+}
+
+.roster-panel { margin: 0; }
+.roster-panel .panel-head { align-items: flex-start; gap: 0.85rem 1rem; flex-wrap: nowrap; }
+.panel-head__titles { display: grid; gap: 0.3rem; min-width: 0; }
+.panel-head__note { margin: 0; max-width: 46ch; color: var(--muted); font-size: 0.88rem; line-height: 1.5; }
+.roster-panel .panel-head .btn { flex: 0 0 auto; }
+
+/* Baris pencarian: hanya muncul saat daftar cukup panjang. */
+.roster-search { display: flex; align-items: center; gap: 0.75rem; margin-top: 1.05rem; }
+.roster-search__field {
+  position: relative; display: flex; align-items: center; flex: 1 1 auto; min-width: 0;
+  background: var(--surface-muted); border: 1px solid var(--stroke); border-radius: var(--radius-sm);
+  transition: border-color var(--transition), background var(--transition), box-shadow var(--transition);
+}
+.roster-search__field:focus-within { background: #fff; border-color: var(--primary); box-shadow: 0 0 0 3px rgb(37 99 235 / 0.14); }
+.roster-search__field svg {
+  flex: 0 0 auto; width: 17px; height: 17px; margin-left: 0.7rem;
+  fill: none; stroke: var(--muted-faint); stroke-width: 1.9; stroke-linecap: round;
+}
+.roster-search__field:focus-within svg { stroke: var(--primary); }
+.roster-search__field input {
+  flex: 1 1 auto; min-width: 0; min-height: 40px;
+  padding: 0.35rem 2rem 0.35rem 0.55rem;
+  border: 0; background: transparent; box-shadow: none;
+  font-size: 0.92rem; font-weight: 400; color: var(--on-bg);
+}
+.roster-search__field input:focus-visible { outline: none; box-shadow: none; }
+.roster-search__field input::placeholder { color: var(--muted-faint); }
+.roster-search__field input::-webkit-search-cancel-button { display: none; }
+.roster-search__clear {
+  position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; padding: 0;
+  border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer;
+}
+.roster-search__clear svg { width: 13px; height: 13px; margin: 0; stroke: currentColor; stroke-width: 2.2; }
+.roster-search__clear:hover { background: var(--stroke); color: var(--on-bg); }
+.roster-search__clear[hidden] { display: none; }
+.roster-search__meta { flex: 0 0 auto; color: var(--muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+
+/* Baris orang. */
+.roster-list { display: grid; margin: 0.85rem 0 0; padding: 0; list-style: none; }
+.roster-row {
+  display: grid; grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center; gap: 0.85rem;
+  padding: 0.62rem 0; border-top: 1px solid var(--line-soft);
+}
+.roster-list > .roster-row:first-child { border-top: 0; }
+@keyframes roster-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.roster-row { animation: roster-in 260ms var(--ease) both; animation-delay: calc(var(--i, 0) * 30ms); }
+@media (prefers-reduced-motion: reduce) { .roster-row { animation: none; } }
+.roster-row[hidden] { display: none; }
+.roster-row__avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; border-radius: var(--radius-sm);
+  background: var(--primary-soft); border: 1px solid var(--primary-line);
+  color: var(--navy); font-size: 0.84rem; font-weight: 800; letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.roster-row__avatar--speaker { background: var(--surface-muted); border-color: var(--stroke); color: #334155; }
+.roster-row__body { min-width: 0; }
+.roster-row__name { margin: 0; font-size: 0.94rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.roster-row__meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem;
+  margin: 0.18rem 0 0; color: var(--muted); font-size: 0.84rem; line-height: 1.4;
+}
+.role-chip {
+  display: inline-flex; align-items: center; padding: 0.05rem 0.5rem;
+  border-radius: var(--radius-pill); font-size: 0.72rem; font-weight: 800;
+  letter-spacing: 0.03em; text-transform: uppercase;
+  background: var(--info-bg); color: var(--info-fg);
+}
+.role-chip--moderator { background: var(--surface-muted); color: #334155; }
+.roster-row__actions { display: flex; align-items: center; gap: 0.3rem; }
+.roster-row__actions form { margin: 0; }
+.roster-action {
+  min-height: 32px; padding: 0.2rem 0.7rem;
+  border: 1px solid var(--stroke-strong); border-radius: 8px;
+  background: #fff; color: var(--on-bg);
+  font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+.roster-action:hover { background: var(--surface-muted); border-color: #a9bacd; }
+.roster-action--quiet { background: transparent; border-color: transparent; color: var(--muted); }
+.roster-action--quiet:hover { background: var(--danger-bg); border-color: #f3c9c9; color: var(--danger-fg); }
+.roster-action:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Kosong dan tanpa hasil. */
+.roster-empty {
+  display: grid; justify-items: start; gap: 0.4rem;
+  margin-top: 0.85rem; padding: 1.15rem 1.15rem 1.2rem;
+  border: 1px dashed var(--stroke-strong); border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+.roster-empty[hidden] { display: none; }
+.roster-empty__title { margin: 0; font-size: 0.94rem; font-weight: 700; }
+.roster-empty__text { margin: 0 0 0.35rem; max-width: 46ch; color: var(--muted); font-size: 0.86rem; line-height: 1.55; }
+
+.roster-panel__foot { margin: 0.95rem 0 0; font-size: 0.88rem; }
+.roster-panel__foot a { color: var(--primary); font-weight: 700; text-decoration: none; }
+.roster-panel__foot a:hover { text-decoration: underline; }
+
+@media (max-width: 560px) {
+  .roster-panel .panel-head { flex-wrap: wrap; }
+  .roster-row {
+    grid-template-columns: 34px minmax(0, 1fr);
+    grid-template-areas: "avatar body" "actions actions";
+    column-gap: 0.7rem; row-gap: 0.2rem; padding: 0.6rem 0;
+  }
+  .roster-row__avatar { grid-area: avatar; width: 34px; height: 34px; }
+  .roster-row__body { grid-area: body; }
+  .roster-row__actions { grid-area: actions; justify-content: flex-end; align-self: flex-end; }
+  .roster-stats { gap: 0.3rem 1.75rem; }
+  .roster-search { flex-direction: column; align-items: stretch; gap: 0.4rem; }
+  .roster-search__meta { text-align: right; }
+}

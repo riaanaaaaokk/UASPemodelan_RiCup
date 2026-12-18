@@ -5,6 +5,7 @@ import unittest
 
 from openpyxl import Workbook
 
+
 os.environ.setdefault("MONGO_URI", "mongodb://localhost:27017/test")
 
 from app import app
