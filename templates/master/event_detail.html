@@ -1,137 +1,225 @@
 {% extends "base.html" %}
 {% block content %}
+{% set jenis_label = display_label(event.jenis) %}
+{% set d = tanggal_panjang(event.tanggal).split() %}
+{%- macro initials(name) -%}
+{%- set plain = (name or "?")|string|trim -%}
+{%- set parts = plain.split() -%}
+{{- (parts[0][:1] ~ (parts[1][:1] if parts|length > 1 else ""))|upper -}}
+{%- endmacro -%}
 <nav class="back-link" aria-label="{{ t('nav_events') }}">
   <a href="{{ url_for('master.events') }}">← {{ t('nav_events') }}</a>
 </nav>
 
-<section class="event-detail__hero {{ 'event-detail__hero--poster' if event.poster }}">
+<article class="event-hero" aria-labelledby="event-title">
   {% if event.poster %}
-  <img class="event-detail__poster" src="{{ url_for('static', filename='uploads/events/' ~ event.poster) }}"
-       alt="{{ t('poster_alt') }}: {{ event.judul }}">
+  <img class="event-hero__cover" aria-hidden="true" alt=""
+       src="{{ url_for('static', filename='uploads/events/' ~ event.poster) }}">
   {% endif %}
-  <div class="event-detail__hero-body">
-  <p class="event-detail__kind">{{ display_label(event.jenis) }}{% if category %} · {{ category.nama }}{% endif %}</p>
-  <h1>{{ event.judul }}</h1>
-  {% if event.tema %}<p class="event-detail__theme"><strong>{{ t('Tema') }}:</strong> {{ event.tema }}</p>{% endif %}
-  {% if event.deskripsi %}<p class="lead">{{ event.deskripsi }}</p>{% endif %}
+  <span class="event-hero__scrim" aria-hidden="true"></span>
 
-  <dl class="event-meta">
-    <div><dt>{{ t('Tanggal') }}</dt><dd>{{ event.tanggal }}</dd></div>
-    <div><dt>{{ t('Waktu') }}</dt><dd>{{ event.waktu_mulai }}–{{ event.waktu_selesai }}</dd></div>
-    <div><dt>{{ t('Lokasi') }}</dt><dd>{{ event.lokasi }}</dd></div>
-    <div><dt>{{ t('Biaya') }}</dt><dd>Rp {{ event.biaya }}</dd></div>
-  </dl>
+  <div class="event-hero__copy">
+    <p class="event-hero__kind">{{ jenis_label }}{% if category and category.nama|lower != jenis_label|lower %} · {{ category.nama }}{% endif %}</p>
+    <h1 id="event-title">{{ event.judul }}</h1>
+    {% if event.tema %}<p class="event-hero__theme"><span>{{ t('Tema') }}</span>{{ event.tema }}</p>{% endif %}
+    {% if event.deskripsi %}<p class="event-hero__lead">{{ event.deskripsi }}</p>{% endif %}
 
-  {% if current_user.is_authenticated and current_user.is_admin %}
-  <div class="event-admin-actions" aria-label="{{ t('Laporan peserta') }}">
-    <a class="btn btn--outline" href="{{ url_for('master.event_edit', event_id=event._id) }}">{{ t('Ubah kegiatan') }}</a>
-    <a class="btn btn--outline" href="{{ url_for('master.people', event_id=event._id) }}">{{ t('manage_people') }}</a>
-    <a class="btn btn--outline" href="{{ url_for('master.schedule', event_id=event._id) }}">{{ t('schedule_page_title') }}</a>
-    <a class="btn btn--outline" href="{{ url_for('reports.report', event_id=event._id) }}">{{ t('Laporan peserta') }}</a>
-    <a class="btn btn--outline" href="{{ url_for('materials.index', event_id=event._id) }}">{{ t('Materi narasumber') }}</a>
-    <form class="event-delete" method="post" action="{{ url_for('master.event_delete', event_id=event._id) }}" onsubmit="return confirm({{ t('Hapus kegiatan ini?')|tojson }})">
-      <button class="btn btn--danger btn--sm">{{ t('Hapus kegiatan') }}</button>
-      <span class="event-delete__note">{{ t('Riwayat peserta tetap disimpan.') }}</span>
-    </form>
-    {% if event.get('kuota', 0) > 0 %}<p class="hint">{{ t('Kapasitas peserta:') }} {{ event.jumlah_pendaftar }} / {{ event.kuota }}</p>{% endif %}
+    <dl class="event-facts">
+      <div class="event-facts__date">
+        <dt>{{ t('Tanggal') }}</dt>
+        <dd><span class="event-facts__day" aria-hidden="true">{{ d[0] }}</span><time datetime="{{ event.tanggal }}">{{ d[1] }} {{ d[2] }}</time></dd>
+      </div>
+      <div>
+        <dt>{{ t('Waktu') }}</dt>
+        <dd>{% if event.waktu_mulai %}{{ event.waktu_mulai }}{% if event.waktu_selesai %}–{{ event.waktu_selesai }}{% endif %}{% else %}—{% endif %}</dd>
+      </div>
+      <div>
+        <dt>{{ t('Lokasi') }}</dt>
+        <dd>{{ event.lokasi or '—' }}</dd>
+      </div>
+      <div>
+        <dt>{{ t('Biaya') }}</dt>
+        <dd>{% if event.biaya and event.biaya > 0 %}Rp {{ '{:,.0f}'.format(event.biaya|float).replace(',', '.') }}{% else %}{{ t('Gratis') }}{% endif %}</dd>
+      </div>
+      {% if event.get('kuota', 0) > 0 %}
+      <div>
+        <dt>{{ t('Kapasitas peserta:') }}</dt>
+        <dd>{{ event.jumlah_pendaftar }} / {{ event.kuota }}</dd>
+      </div>
+      {% endif %}
+    </dl>
+
+    <div class="event-actions">
+      {% if current_user.is_authenticated and current_user.is_admin %}
+      <a class="btn" href="{{ url_for('master.event_edit', event_id=event._id) }}">{{ t('Ubah kegiatan') }}</a>
+      <details class="event-actions__more">
+        <summary>{{ t('manage_event') }}</summary>
+        <div class="event-actions__panel">
+          <a href="{{ url_for('master.people', event_id=event._id) }}">{{ t('manage_people') }}</a>
+          <a href="{{ url_for('master.schedule', event_id=event._id) }}">{{ t('manage_schedule') }}</a>
+          <a href="{{ url_for('reports.report', event_id=event._id) }}">{{ t('Laporan peserta') }}</a>
+          <a href="{{ url_for('materials.index', event_id=event._id) }}">{{ t('Materi narasumber') }}</a>
+        </div>
+      </details>
+      <form class="event-delete" method="post" action="{{ url_for('master.event_delete', event_id=event._id) }}" onsubmit="return confirm({{ t('Hapus kegiatan ini?')|tojson }})">
+        <button class="btn btn--ghost btn--sm event-delete__button">{{ t('Hapus kegiatan') }}</button>
+      </form>
+      <p class="event-actions__note">{{ t('Riwayat peserta tetap disimpan.') }}</p>
+      {% elif can_register %}
+      <form class="event-registration" method="post" action="{{ url_for('participants.register_event', event_id=event._id) }}">
+        <button>{{ t('register_event') }}</button>
+      </form>
+      {% elif already_registered %}
+      <p class="event-registration"><span class="badge badge--success">{{ t('msg_already_registered') }}</span></p>
+      {% elif event.tanggal < today %}
+      <p class="event-registration"><span class="hint">{{ t('msg_event_past') }}</span></p>
+      {% elif event.get('kuota', 0) > 0 and event.jumlah_pendaftar >= event.kuota %}
+      <p class="event-registration"><span class="badge badge--warn">{{ t('msg_event_full') }}</span></p>
+      {% elif not current_user.is_authenticated %}
+      <p class="event-registration"><a class="btn" href="{{ url_for('auth.login') }}">{{ t('Masuk untuk mendaftar kegiatan') }}</a></p>
+      {% endif %}
+    </div>
   </div>
-  {% elif can_register %}
-  <form class="event-registration" method="post" action="{{ url_for('participants.register_event', event_id=event._id) }}">
-    <button>{{ t('register_event') }}</button>
-  </form>
-  {% elif already_registered %}
-  <p class="event-registration"><span class="badge badge--success">{{ t('msg_already_registered') }}</span></p>
-  {% elif event.tanggal < today %}
-  <p class="event-registration"><span class="hint">{{ t('msg_event_past') }}</span></p>
-  {% elif event.get('kuota', 0) > 0 and event.jumlah_pendaftar >= event.kuota %}
-  <p class="event-registration"><span class="badge badge--warn">{{ t('msg_event_full') }}</span></p>
-  {% elif not current_user.is_authenticated %}
-  <p class="event-registration"><a class="btn" href="{{ url_for('auth.login') }}">{{ t('Masuk untuk mendaftar kegiatan') }}</a></p>
-  {% endif %}
-  </div>
-</section>
+</article>
 
-<div class="event-detail__columns">
-  <div class="event-detail__main">
-    <section class="event-panel" aria-labelledby="speakers-title">
-      <h2 id="speakers-title">{{ t('Narasumber dan moderator') }}</h2>
+<div class="event-layout">
+  <div class="event-layout__main">
+    <section class="event-section" aria-labelledby="schedule-title">
+      <header class="event-section__head">
+        <div class="event-section__title">
+          <p class="event-section__eyebrow"><span aria-hidden="true">01</span> {{ t('Waktu') }}</p>
+          <h2 id="schedule-title">{{ t('Rundown') }}</h2>
+        </div>
+        {% if rundown %}<p class="event-section__count">{{ rundown|length }} <span>{{ t('sesi') }}</span></p>{% endif %}
+      </header>
+
+      {% set by_name = namespace(map={}) %}
+      {% for person in speakers.values() %}{% set _ = by_name.map.update({person.nama: person}) %}{% endfor %}
+      {% if rundown %}
+      <ol class="rundown__list">
+        {% for r in rundown %}
+        {% set is_block = r.blok and (loop.previtem is not defined or loop.previtem.blok != r.blok) %}
+        {% set speaker = by_name.map.get(r.narasumber) %}
+        {% set moderator = by_name.map.get(r.moderator) %}
+        <li class="rundown__row">
+          {% if is_block %}<p class="rundown__block"><span class="rundown__block-label">{{ r.blok }}</span></p>{% endif %}
+          <div class="rundown__time">
+            <p class="rundown__clock">{{ r.mulai }}<span class="rundown__sep" aria-hidden="true">–</span>{{ r.selesai }}</p>
+            <p class="rundown__duration"><span class="sr-only">{{ t('Durasi (menit)') }}: </span>{{ r.durasi }} {{ t('menit') }}</p>
+          </div>
+          <div class="rundown__body">
+            <h3 class="rundown__title">{{ r.judul }}</h3>
+            <div class="rundown__people">
+              {% if r.narasumber and r.narasumber != '-' %}
+              <p class="rundown__person"><span class="rundown__role">{{ t('Narasumber') }}</span><span class="rundown__name">{{ r.narasumber }}</span>{% if speaker and speaker.institusi %}<span class="rundown__org">{{ speaker.institusi }}</span>{% endif %}</p>
+              {% endif %}
+              {% if r.moderator and r.moderator != '-' %}
+              <p class="rundown__person"><span class="rundown__role">{{ t('Moderator') }}</span><span class="rundown__name">{{ r.moderator }}</span>{% if moderator and moderator.institusi %}<span class="rundown__org">{{ moderator.institusi }}</span>{% endif %}</p>
+              {% endif %}
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="event-empty"><span class="event-empty__dot" aria-hidden="true">–</span>{{ t('Belum ada sesi.') }}</p>
+      {% endif %}
+    </section>
+
+    <section class="event-section" aria-labelledby="speakers-title">
+      <header class="event-section__head">
+        <div class="event-section__title">
+          <p class="event-section__eyebrow"><span aria-hidden="true">02</span> {{ t('Narasumber') }}</p>
+          <h2 id="speakers-title">{{ t('Narasumber dan moderator') }}</h2>
+        </div>
+        {% if links %}<p class="event-section__count">{{ links|length }} <span>{{ t('orang') }}</span></p>{% endif %}
+      </header>
       {% if links %}
       <ul class="speaker-list">
         {% for link in links %}
           {% set person = speakers.get(link.speaker_id) %}
           {% if person %}
           <li class="speaker-item">
-            {% if person.foto %}<img class="avatar" alt="{{ t('Foto') }} {{ person.nama }}" src="{{ url_for('static', filename='uploads/speakers/' + person.foto) }}">{% endif %}
-            <div>
+            {% if person.foto %}<img class="speaker-item__photo" alt="{{ person.nama }}" src="{{ url_for('static', filename='uploads/speakers/' + person.foto) }}">
+            {% else %}<span class="avatar-initials" aria-hidden="true">{{ initials(person.nama) }}</span>{% endif %}
+            <div class="speaker-item__body">
               <strong>{{ person.nama }}</strong>
-              <p>{{ display_label(link.peran) }} · {{ person.institusi }}</p>
-              <p class="hint">{{ person.jabatan }} · {{ person.profil }}</p>
+              <p>{{ person.institusi or person.jabatan or '—' }}</p>
+              <span class="speaker-item__role">{{ display_label(link.peran) }}</span>
             </div>
           </li>
           {% endif %}
         {% endfor %}
       </ul>
-      {% else %}<p class="empty" role="status">{{ t('Belum ada narasumber.') }}</p>{% endif %}
-    </section>
-
-    <section class="event-panel" aria-labelledby="schedule-title">
-      <h2 id="schedule-title">{{ t('Rundown') }}</h2>
-      {% set by_name = namespace(map={}) %}
-      {% for person in speakers.values() %}{% set _ = by_name.map.update({person.nama: person}) %}{% endfor %}
-      {% if rundown %}
-      <div class="rundown">
-        <p class="rundown__head" aria-hidden="true"><span>{{ t('Waktu') }}</span><span>{{ t('Agenda') }}</span></p>
-        <ol class="rundown__list">
-          {% for r in rundown %}
-          {% set is_block = r.blok and (loop.previtem is not defined or loop.previtem.blok != r.blok) %}
-          {% set speaker = by_name.map.get(r.narasumber) %}
-          {% set moderator = by_name.map.get(r.moderator) %}
-          <li class="rundown__row{{ ' rundown__row--block' if is_block }}">
-            {% if is_block %}<p class="rundown__block"><span class="rundown__block-label">{{ t('Block') }}</span>{{ r.blok }}</p>{% endif %}
-            <div class="rundown__time">
-              <p class="rundown__clock">{{ r.mulai }}–{{ r.selesai }}</p>
-              <p class="rundown__duration"><span class="sr-only">{{ t('Durasi (menit)') }}: </span>{{ r.durasi }} min</p>
-            </div>
-            <div class="rundown__body">
-              <h3 class="rundown__title">{{ r.judul }}</h3>
-              {% if r.narasumber and r.narasumber != '-' %}
-              <p class="rundown__people">
-                <span class="rundown__role">{{ t('Narasumber') }}</span>
-                <span class="rundown__person"><span class="rundown__name">{{ r.narasumber }}</span>{% if speaker and speaker.institusi %}<span class="rundown__org">{{ speaker.institusi }}</span>{% endif %}</span>
-              </p>
-              {% endif %}
-              {% if r.moderator and r.moderator != '-' %}
-              <p class="rundown__people">
-                <span class="rundown__role">{{ t('Moderator') }}</span>
-                <span class="rundown__person"><span class="rundown__name">{{ r.moderator }}</span>{% if moderator and moderator.institusi %}<span class="rundown__org">{{ moderator.institusi }}</span>{% endif %}</span>
-              </p>
-              {% endif %}
-            </div>
-          </li>
-          {% endfor %}
-        </ol>
-      </div>
-      {% else %}<p class="empty" role="status">{{ t('Belum ada sesi.') }}</p>{% endif %}
+      {% else %}
+      <p class="event-empty"><span class="event-empty__dot" aria-hidden="true">–</span>{{ t('Belum ada narasumber.') }}</p>
+      {% endif %}
     </section>
   </div>
 
-  <aside class="event-detail__side">
-    <section class="event-panel" aria-labelledby="committee-title">
-      <h2 id="committee-title">{{ t('Panitia') }}</h2>
-      <ul class="committee-list">{% for person in committee %}<li><strong>{{ person.nama }}</strong><span>{{ person.jabatan }}</span></li>{% else %}<li>{{ t('Belum ada panitia.') }}</li>{% endfor %}</ul>
+  <aside class="event-layout__side">
+    <section class="event-section" aria-labelledby="committee-title">
+      <header class="event-section__head">
+        <div class="event-section__title">
+          <p class="event-section__eyebrow"><span aria-hidden="true">03</span> {{ t('Panitia') }}</p>
+          <h2 id="committee-title">{{ t('Panitia penyelenggara') }}</h2>
+        </div>
+        {% if committee %}<p class="event-section__count">{{ committee|length }} <span>{{ t('orang') }}</span></p>{% endif %}
+      </header>
+      {% if committee %}
+      <ul class="committee-list">
+        {% for person in committee %}
+        <li>
+          <span class="avatar-initials" aria-hidden="true">{{ initials(person.nama) }}</span>
+          <strong>{{ person.nama }}</strong>
+          <span>{{ person.jabatan }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="event-empty"><span class="event-empty__dot" aria-hidden="true">–</span>{{ t('Belum ada panitia.') }}</p>
+      {% endif %}
     </section>
 
-    <section class="event-panel" aria-labelledby="reviews-title">
-      <h2 id="reviews-title">{{ t('Rating dan komentar') }}</h2>
-      {% if average is not none %}<p class="event-rating"><strong>{{ '%.1f'|format(average) }}/5</strong><span>{{ t('Rata-rata:') }} {{ reviews|length }} {{ t('ulasan') }}</span></p>{% else %}<p class="hint">{{ t('Belum ada ulasan.') }}</p>{% endif %}
+    <section class="event-section" aria-labelledby="reviews-title">
+      <header class="event-section__head">
+        <div class="event-section__title">
+          <p class="event-section__eyebrow"><span aria-hidden="true">04</span> {{ t('Ulasan') }}</p>
+          <h2 id="reviews-title">{{ t('Rating dan komentar') }}</h2>
+        </div>
+        {% if reviews %}<p class="event-section__count">{{ reviews|length }} <span>{{ t('ulasan') }}</span></p>{% endif %}
+      </header>
+
+      {% if average is not none %}
+      <div class="rating-block">
+        <p class="rating-block__score">{{ '%.1f'|format(average) }}<span>/5</span></p>
+        <p class="rating-block__meta">
+          <span class="rating-block__stars" aria-hidden="true">{% for i in range(1, 6) %}<span class="{{ 'is-on' if i <= average|round(0, 'floor')|int else '' }}">★</span>{% endfor %}</span>
+          <span class="rating-block__count">{{ t('Rata-rata:') }} {{ reviews|length }} {{ t('ulasan') }}</span>
+        </p>
+      </div>
+      {% else %}
+      <p class="event-empty"><span class="event-empty__dot" aria-hidden="true">–</span>{{ t('Belum ada ulasan.') }}</p>
+      {% endif %}
+
       {% if can_review %}
-      <form method="post" action="{{ url_for('reviews.submit', event_id=event._id) }}" class="form">
+      <form method="post" action="{{ url_for('reviews.submit', event_id=event._id) }}" class="form review-form">
         <label>{{ t('Rating') }}<select name="rating" required>{% for value in range(1, 6) %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></label>
         <label>{{ t('Komentar') }}<textarea name="komentar" maxlength="1000"></textarea></label>
         <button>{{ t('Simpan ulasan') }}</button>
       </form>
       {% endif %}
-      {% for review in reviews %}<article class="record review-card"><strong>{{ reviewers[review.user_id].nama if review.user_id in reviewers else t('Peserta') }} — {{ review.rating }}/5</strong><p>{{ review.komentar }}</p></article>{% endfor %}
+
+      {% for review in reviews %}
+      {% set reviewer = reviewers.get(review.user_id) %}
+      <article class="record review-card">
+        <span class="avatar-initials" aria-hidden="true">{{ initials(reviewer.nama if reviewer else t('Peserta')) }}</span>
+        <div>
+          <strong>{{ reviewer.nama if reviewer else t('Peserta') }}<span class="review-card__score">{{ review.rating }}/5</span></strong>
+          <p>{{ review.komentar }}</p>
+        </div>
+      </article>
+      {% endfor %}
     </section>
   </aside>
 </div>

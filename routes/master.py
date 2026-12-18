@@ -484,10 +484,36 @@ def speaker_list():
         abort(400)
     if page < 1:
         abort(400)
-    total = col("speakers").count_documents({})
-    items = col("speakers").find().sort([("nama", 1), ("_id", 1)]).skip((page - 1) * 10).limit(10)
+    keyword = (request.args.get("q") or "").strip()[:80]
+    criteria = {}
+    if keyword:
+        pattern = re.compile(re.escape(keyword), re.IGNORECASE)
+        criteria = {"$or": [{"nama": pattern}, {"institusi": pattern},
+                            {"jabatan": pattern}, {"profil": pattern}]}
+    total = col("speakers").count_documents(criteria)
+    overall = total if not keyword else col("speakers").count_documents({})
+    if page > max(1, (total + 9) // 10):
+        page = max(1, (total + 9) // 10)
+    items = list(col("speakers").find(criteria).sort([("nama", 1), ("_id", 1)])
+                 .skip((page - 1) * 10).limit(10))
+    # Berapa kegiatan memakai tiap narasumber (read-only, sekadar info kartu).
+    speaker_ids = [item["_id"] for item in items]
+    links_by_speaker = {}
+    for link in col("event_speakers").find({"speaker_id": {"$in": speaker_ids}}, {"speaker_id": 1}):
+        links_by_speaker[link["speaker_id"]] = links_by_speaker.get(link["speaker_id"], 0) + 1
+    # Statistik kepala halaman selalu menggambarkan seluruh koleksi.
+    matching = col("speakers").find({}, {"foto": 1, "institusi": 1, "jabatan": 1})
+    complete = with_photo = 0
+    for item in matching:
+        if item.get("institusi") and item.get("jabatan"):
+            complete += 1
+        if str(item.get("foto") or "").strip() not in ("", "None"):
+            with_photo += 1
     return render_template("master/speakers.html", items=items, page=page, total=total,
-                           pages=(total + 9) // 10)
+                           pages=(total + 9) // 10,
+                           keyword=keyword, overall=overall,
+                           links_by_speaker=links_by_speaker,
+                           complete=complete, with_photo=with_photo)
 
 
 def _save_speaker_photo(data):

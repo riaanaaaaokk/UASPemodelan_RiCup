@@ -37,6 +37,49 @@
 </span>
 {%- endmacro -%}
 
+<div class="auth-shell">
+  <aside class="auth-brand" aria-labelledby="auth-brand-title">
+    <div class="auth-brand__inner">
+      <a class="auth-brand__lockup" href="{{ url_for('home.index') }}">
+        <img src="{{ url_for('static', filename='images/fst-logo-96.png') }}"
+             srcset="{{ url_for('static', filename='images/fst-logo-96.png') }} 1x, {{ url_for('static', filename='images/fst-logo-192.png') }} 2x"
+             width="44" height="44" alt="" aria-hidden="true">
+        <span class="auth-brand__names">
+          <strong>{{ t('app_name') }}</strong>
+          <small>{{ t('faculty_name') }}</small>
+        </span>
+      </a>
+
+      <p class="auth-brand__kicker">{{ t('auth_brand_kicker') }}</p>
+      <h2 class="auth-brand__title" id="auth-brand-title">{{ t('auth_brand_title') }}</h2>
+      <p class="auth-brand__lead">{{ t('auth_brand_lead') }}</p>
+
+      <ul class="auth-brand__points">
+        <li>
+          <span class="auth-brand__mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          </span>
+          <span><strong>{{ t('auth_point_1') }}</strong><small>{{ t('auth_point_1_note') }}</small></span>
+        </li>
+        <li>
+          <span class="auth-brand__mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          </span>
+          <span><strong>{{ t('auth_point_2') }}</strong><small>{{ t('auth_point_2_note') }}</small></span>
+        </li>
+        <li>
+          <span class="auth-brand__mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          </span>
+          <span><strong>{{ t('auth_point_3') }}</strong><small>{{ t('auth_point_3_note') }}</small></span>
+        </li>
+      </ul>
+
+      <p class="auth-brand__foot">{{ t('auth_brand_foot') }}</p>
+    </div>
+  </aside>
+
+  <div class="auth-main">
 <section class="auth-stage auth-stage--{{ mode }}">
   <div class="auth-stage__group">
   <section class="auth-card" aria-labelledby="auth-title">
@@ -51,6 +94,7 @@
        aria-current="{{ 'page' if mode == 'register' else 'false' }}">{{ t('nav_register') }}</a>
   </nav>
 
+  <div class="auth-card__body">
   <p class="auth-lead">{{ t('auth_lead_login') if mode == 'login' else t('auth_lead_register') }}</p>
 
   {% if mode == 'login' %}
@@ -122,6 +166,7 @@
   {% if mode == 'register' %}
   <p class="auth-foot">{{ t('login_prompt') }} <a href="{{ url_for('auth.login') }}">{{ t('nav_login') }}</a></p>
   {% endif %}
+  </div>
   </section>
   </div>
 
@@ -176,6 +221,10 @@
     </div>
   </aside>
 </section>
+
+<!-- /auth-main -->
+</div>
+</div>
 
 <footer class="auth-terms" aria-label="{{ t('auth_info_privacy') }} / {{ t('auth_info_help') }}">
   <nav class="auth-terms__links" aria-label="{{ t('auth_info_privacy') }} / {{ t('auth_info_help') }}">

@@ -1,20 +1,29 @@
 {% extends "base.html" %}
+{% macro step_mark(state) -%}
+<span class="journey-step__mark journey-step__mark--{{ state }}" aria-hidden="true">
+  <svg viewBox="0 0 24 24" focusable="false">
+    {%- if state == 'done' -%}<path d="m5 12.5 4.6 4.6L19 7.5"/>
+    {%- elif state == 'current' -%}<circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"/>
+    {%- elif state == 'rejected' -%}<path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/>
+    {%- else -%}<circle cx="12" cy="12" r="4.6"/>{%- endif -%}
+  </svg>
+</span>
+{%- endmacro %}
 {% block content %}
 <div class="page-head">
   <div>
     <h1>{{ t('Pendaftaran saya') }}</h1>
+    {% if items %}<p class="page-head__sub">{{ t('mine_page_sub') }}</p>{% endif %}
   </div>
-  {% if items %}
-  <p class="page-head__sub">{{ t('mine_page_sub') }}</p>
-  {% endif %}
+  {% if items %}<span class="board-head__count" aria-hidden="true">{{ items|length }}</span><span class="sr-only">{{ t('upcoming_count', count=items|length) }}</span>{% endif %}
 </div>
+
 {% for item in items %}
   {% set event = events.get(item.event_id) %}
   {% set payment = payments.get(item._id) %}
   {% set paper = papers.get(item._id) %}
   {% set certificate = certificates.get(item._id) %}
   {% if event %}
-  {# Progres bertahap: rail langkah menunjukkan posisi, panel memuat satu aksi berikutnya. #}
   {% set reg_done = item.status == 'diterima' %}
   {% set reg_wait = item.status == 'menunggu' %}
   {% set reg_fail = item.status == 'ditolak' %}
@@ -50,48 +59,63 @@
       t('pay_wait_title') if panel == 'pay' else (
       t('Langkah berikutnya:') ~ ' ' ~ (t('Makalah') if panel == 'paper' else (t('Sertifikat') if certificate else t('Kartu peserta'))))))) %}
 
-  <article class="record progress-card">
-    <header class="progress-card__head">
-      <div class="progress-card__id">
-        <h2><a href="{{ url_for('master.event_detail', event_id=event._id) }}">{{ event.judul }}</a></h2>
-        <p class="progress-card__meta">{{ tanggal_panjang(event.tanggal) }}{% if event.biaya and event.biaya > 0 and event.batas_bayar %} · {{ t('payment_deadline_label') }}: {{ tanggal_panjang(event.batas_bayar) }}{% endif %}</p>
+  <article class="journey-card">
+    <header class="journey-card__head">
+      <div class="journey-card__id">
+        <span class="journey-card__kind">{{ display_label(event.jenis) }}</span>
+        <h2 class="journey-card__title"><a href="{{ url_for('master.event_detail', event_id=event._id) }}">{{ event.judul }}</a></h2>
+        <p class="journey-card__meta">
+          <time datetime="{{ event.tanggal }}">{{ tanggal_panjang(event.tanggal) }}</time>
+          {% if event.waktu_mulai %}<span aria-hidden="true">·</span> {{ event.waktu_mulai }}{% endif %}
+          {% if event.lokasi %}<span aria-hidden="true">·</span> {{ event.lokasi }}{% endif %}
+          {% if event.biaya and event.biaya > 0 and event.batas_bayar %}<span aria-hidden="true">·</span> {{ t('payment_deadline_label') }}: {{ tanggal_panjang(event.batas_bayar) }}{% endif %}
+        </p>
       </div>
       <span class="badge badge--{{ 'success' if certificate else {'diterima':'success','ditolak':'danger','menunggu':'warn'}.get(item.status,'') }}">{{ display_label('selesai') if certificate else display_label(item.status) }}</span>
     </header>
 
-    <ol class="steps progress-card__steps" aria-label="{{ t('Langkah untuk') }} {{ event.judul }}">
-      <li class="step step--{{ s1 }}">
-        <span class="step__icon" aria-hidden="true">{{ {'done':'✓','current':'●','pending':'○','rejected':'✕'}[s1] }}</span>
-        <span class="step__label">{{ t('Pendaftaran') }}</span>
-        <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s1]) }})</span>
-        <span class="step__note">{{ display_label(item.status) }}</span>
-      </li>
-      <li class="step step--{{ s2 }}">
-        <span class="step__icon" aria-hidden="true">{{ {'done':'✓','current':'●','pending':'○','rejected':'✕'}[s2] }}</span>
-        <span class="step__label">{{ t('Pembayaran') }}</span>
-        <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s2]) }})</span>
-        <span class="step__note">{% if not pay_needed %}{{ t('Gratis') }}{% elif payment %}{{ display_label(payment.status) }}{% else %}{{ t('belum') }}{% endif %}</span>
-      </li>
-      {% if paper_needed %}
-      <li class="step step--{{ s3 }}">
-        <span class="step__icon" aria-hidden="true">{{ {'done':'✓','current':'●','pending':'○','rejected':'✕'}[s3] }}</span>
-        <span class="step__label">{{ t('Makalah') }}</span>
-        <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s3]) }})</span>
-        <span class="step__note">{% if paper_done %}{{ display_label('selesai') }}{% else %}{{ t('belum') }}{% endif %}</span>
-      </li>
-      {% endif %}
-      <li class="step step--{{ s4 }}">
-        <span class="step__icon" aria-hidden="true">{{ {'done':'✓','current':'●','pending':'○','rejected':'✕'}[s4] }}</span>
-        <span class="step__label">{{ t('Kartu peserta') }} / {{ t('Sertifikat') }}</span>
-        <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s4]) }})</span>
-        <span class="step__note">{% if cert_done %}{{ display_label('selesai') }}{% elif reg_done %}{{ t('perlu tindakan') }}{% else %}{{ t('belum') }}{% endif %}</span>
-      </li>
-    </ol>
+    <div class="journey-card__body">
+      <ol class="journey-rail" aria-label="{{ t('Langkah untuk') }} {{ event.judul }}">
+        <li class="journey-step journey-step--{{ s1 }}"{% if s1 in ('current','rejected') %} aria-current="step"{% endif %}>
+          {{ step_mark(s1) }}
+          <span class="journey-step__body">
+            <strong class="journey-step__label">{{ t('Pendaftaran') }}</strong>
+            <span class="journey-step__note">{{ display_label(item.status) }}</span>
+            <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s1]) }})</span>
+          </span>
+        </li>
+        <li class="journey-step journey-step--{{ s2 }}"{% if s2 in ('current','rejected') %} aria-current="step"{% endif %}>
+          {{ step_mark(s2) }}
+          <span class="journey-step__body">
+            <strong class="journey-step__label">{{ t('Pembayaran') }}</strong>
+            <span class="journey-step__note">{% if not pay_needed %}{{ t('Gratis') }}{% elif payment %}{{ display_label(payment.status) }}{% else %}{{ t('belum') }}{% endif %}</span>
+            <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s2]) }})</span>
+          </span>
+        </li>
+        {% if paper_needed %}
+        <li class="journey-step journey-step--{{ s3 }}"{% if s3 in ('current','rejected') %} aria-current="step"{% endif %}>
+          {{ step_mark(s3) }}
+          <span class="journey-step__body">
+            <strong class="journey-step__label">{{ t('Makalah') }}</strong>
+            <span class="journey-step__note">{% if paper_done %}{{ display_label('selesai') }}{% else %}{{ t('belum') }}{% endif %}</span>
+            <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s3]) }})</span>
+          </span>
+        </li>
+        {% endif %}
+        <li class="journey-step journey-step--{{ s4 }}"{% if s4 in ('current','rejected') %} aria-current="step"{% endif %}>
+          {{ step_mark(s4) }}
+          <span class="journey-step__body">
+            <strong class="journey-step__label">{{ t('Kartu peserta') }} / {{ t('Sertifikat') }}</strong>
+            <span class="journey-step__note">{% if cert_done %}{{ display_label('selesai') }}{% elif reg_done %}{{ t('perlu tindakan') }}{% else %}{{ t('belum') }}{% endif %}</span>
+            <span class="sr-only">({{ t({'done':'selesai','current':'perlu tindakan','pending':'belum','rejected':'ditolak'}[s4]) }})</span>
+          </span>
+        </li>
+      </ol>
 
-    <div class="step-panel">
-      <div class="step-panel__copy">
-        <p class="step-panel__title"><strong>{{ panel_title }}</strong></p>
-        <p class="next-step">
+      <section class="journey-next" aria-label="{{ t('Langkah berikutnya:') }}">
+        <p class="journey-next__kicker">{{ t('Langkah berikutnya:') }}</p>
+        <h3 class="journey-next__title">{{ panel_title }}</h3>
+        <p class="journey-next__text">
         {% if panel == 'reg' and reg_fail %}{{ t('pendaftaran ditolak. Hubungi panitia jika ada pertanyaan.') }}
         {% elif panel == 'reg' %}{{ t('menunggu verifikasi panitia.') }}
         {% elif panel == 'pay' and payment and payment.status == 'ditolak' %}{{ t('pay_rejected_sub') }}
@@ -101,35 +125,37 @@
         {% elif certificate %}{{ t('sertifikat sudah tersedia untuk diunduh.') }}
         {% else %}{{ t('simpan kartu peserta. Sertifikat tersedia setelah kegiatan selesai dan diterbitkan panitia.') }}{% endif %}
         </p>
-      </div>
 
-      {% if panel == 'pay' %}
-        <form method="post" action="{{ url_for('payments.upload', registration_id=item._id) }}" enctype="multipart/form-data" class="form">
-          <label>{{ t('Foto bukti pembayaran (JPG/PNG, maksimal 5 MB)') }}<input type="file" name="bukti" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required></label>
-          <button>{{ t('Upload bukti') if payment is none or payment.status == 'ditolak' else t('pay_upload_alt') }}</button>
-        </form>
-      {% elif panel == 'paper' %}
-        <form method="post" action="{{ url_for('documents.upload_paper', registration_id=item._id) }}" enctype="multipart/form-data" class="form">
-          <label>{{ t('Judul makalah') }} <input name="judul" required></label><label>{{ t('Makalah PDF (maksimal 10 MB)') }}<input type="file" name="makalah" accept="application/pdf" required></label><button>{{ t('Upload makalah') }}</button>
-        </form>
-      {% elif panel == 'ticket' and item.status == 'diterima' %}
-        <p class="step-panel__cta">
-          {% if certificate %}
-          <a class="btn" href="{{ url_for('documents.download_certificate', certificate_id=certificate._id) }}">{{ t('Unduh sertifikat PDF') }}</a>
-          {% else %}
-          <a class="btn" href="{{ url_for('documents.ticket', registration_id=item._id) }}">{{ t('Lihat / cetak kartu peserta') }}</a>
-          {% endif %}
-        </p>
-      {% endif %}
+        {% if panel == 'pay' %}
+          <form method="post" action="{{ url_for('payments.upload', registration_id=item._id) }}" enctype="multipart/form-data" class="form journey-next__form">
+            <label>{{ t('Foto bukti pembayaran (JPG/PNG, maksimal 5 MB)') }}<input type="file" name="bukti" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required></label>
+            <button>{{ t('Upload bukti') if payment is none or payment.status == 'ditolak' else t('pay_upload_alt') }}</button>
+          </form>
+        {% elif panel == 'paper' %}
+          <form method="post" action="{{ url_for('documents.upload_paper', registration_id=item._id) }}" enctype="multipart/form-data" class="form journey-next__form">
+            <label>{{ t('Judul makalah') }} <input name="judul" required></label>
+            <label>{{ t('Makalah PDF (maksimal 10 MB)') }}<input type="file" name="makalah" accept="application/pdf" required></label>
+            <button>{{ t('Upload makalah') }}</button>
+          </form>
+        {% elif panel == 'ticket' and item.status == 'diterima' %}
+          <p class="journey-next__cta">
+            {% if certificate %}
+            <a class="btn" href="{{ url_for('documents.download_certificate', certificate_id=certificate._id) }}">{{ t('Unduh sertifikat PDF') }}</a>
+            {% else %}
+            <a class="btn" href="{{ url_for('documents.ticket', registration_id=item._id) }}">{{ t('Lihat / cetak kartu peserta') }}</a>
+            {% endif %}
+          </p>
+        {% endif %}
+      </section>
     </div>
 
     {% if payment or paper or item.status == 'diterima' %}
-    <div class="progress-card__links">
+    <footer class="journey-card__links">
       {% if payment %}<a href="{{ url_for('payments.photo', payment_id=payment._id) }}">{{ t('Lihat foto bukti') }}</a>{% endif %}
       {% if paper %}<a href="{{ url_for('documents.download_paper', paper_id=paper._id) }}">{{ t('Unduh makalah:') }} {{ paper.judul }}</a>{% endif %}
       {% if item.status == 'diterima' %}<a href="{{ url_for('documents.ticket_pdf', registration_id=item._id) }}">{{ t('Unduh e-ticket PDF') }}</a>{% endif %}
       {% if item.status == 'diterima' %}{% for material in materials.get(item.event_id, []) %}<a href="{{ url_for('materials.download', material_id=material._id) }}">{{ t('Materi') }}: {{ material.judul }}</a>{% endfor %}{% endif %}
-    </div>
+    </footer>
     {% endif %}
   </article>
   {% endif %}

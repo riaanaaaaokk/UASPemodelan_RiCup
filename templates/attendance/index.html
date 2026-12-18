@@ -3,9 +3,40 @@
 {% set queued_groups = groups|selectattr('waiting')|list %}
 {% set done_groups = groups|rejectattr('waiting')|list %}
 {% set ordered_groups = (queued_groups|sort(attribute='waiting', reverse=True)|list) + done_groups %}
-<div class="page-heading">
-  <h1>{{ t('attendance_title') }}</h1>
-</div>
+{% set total_peserta = groups|sum(attribute='total') %}
+{% set total_menunggu = groups|sum(attribute='waiting') %}
+{% set total_hadir = total_peserta - total_menunggu %}
+{%- macro initials(name) -%}
+{%- set plain = (name or "?")|string|trim -%}
+{%- set parts = plain.split() -%}
+{{- (parts[0][:1] ~ (parts[1][:1] if parts|length > 1 else ""))|upper -}}
+{%- endmacro -%}
+
+<header class="att-head">
+  <div class="att-head__copy">
+    <p class="att-head__eyebrow">{{ t('attendance_status') }} &middot; {{ tanggal_panjang(today) }}</p>
+    <h1>{{ t('attendance_title') }}</h1>
+    <p class="att-head__lead">{{ t('attendance_lead') }}</p>
+  </div>
+  <dl class="att-stats">
+    <div class="att-stats__item">
+      <dd>{{ total_peserta }}</dd>
+      <dt>{{ t('attendance_participant') }}</dt>
+    </div>
+    <div class="att-stats__item att-stats__item--ok">
+      <dd>{{ total_hadir }}</dd>
+      <dt>{{ t('attendance_present_status') }}</dt>
+    </div>
+    <div class="att-stats__item{{ ' att-stats__item--warn' if total_menunggu }}">
+      <dd>{{ total_menunggu }}</dd>
+      <dt>{{ t('attendance_absent') }}</dt>
+    </div>
+    <div class="att-stats__item">
+      <dd>{{ groups|length }}</dd>
+      <dt>{{ t('Kegiatan') }}</dt>
+    </div>
+  </dl>
+</header>
 
 {% if groups %}
 <div class="filter-board" data-filter-board>
@@ -34,6 +65,13 @@
       <span class="event-accordion__chevron" aria-hidden="true">
         <svg viewBox="0 0 24 24" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
       </span>
+      <span class="event-accordion__poster" aria-hidden="true">
+        {% if event.poster %}
+        <img src="{{ url_for('static', filename='uploads/events/' ~ event.poster) }}" alt="" loading="lazy">
+        {% else %}
+        <span class="event-accordion__poster-fallback">{{ display_label(event.get('jenis', ''))[:2] or '—' }}</span>
+        {% endif %}
+      </span>
       <span class="event-accordion__main">
         <span class="event-accordion__title">{{ event.judul }}</span>
         <span class="event-accordion__meta">
@@ -45,6 +83,12 @@
           {{ t('registrations_total', total=group.total) }}
           {% endif %}
         </span>
+      </span>
+      <span class="att-progress" aria-hidden="true">
+        <span class="att-progress__bar">
+          <span class="att-progress__fill" style="width: {{ ((group.total - group.waiting) * 100 / group.total)|round(0, 'floor') if group.total else 0 }}%"></span>
+        </span>
+        <span class="att-progress__label">{{ group.total - group.waiting }}/{{ group.total }}</span>
       </span>
       <span class="event-accordion__badges">
         {% if group.waiting %}
@@ -89,8 +133,11 @@
             {% set check_in = attendance_by_registration.get(item._id) %}
             <tr data-status="{{ 'hadir' if check_in else 'belum' }}">
               <td data-label="{{ t('attendance_participant') }}">
-                <span class="cell-person">{{ person.nama if person else '-' }}</span>
-                <span class="hint cell-person__meta">{{ person.email if person else '' }}</span>
+                <span class="att-person">
+                  <span class="avatar-initials" aria-hidden="true">{{ initials(person.nama if person else '-') }}</span>
+                  <span class="cell-person">{{ person.nama if person else '-' }}</span>
+                  <span class="hint cell-person__meta">{{ person.email if person else '' }}</span>
+                </span>
               </td>
               <td data-label="{{ t('attendance_registered') }}">
                 {% if item.tanggal_daftar %}

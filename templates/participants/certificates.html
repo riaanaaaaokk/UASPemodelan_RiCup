@@ -1,28 +1,70 @@
 {% extends "base.html" %}
 {% block content %}
-<p><a href="{{ url_for('home.index') }}">{{ t('← Beranda') }}</a></p>
-<div class="section-head">
-  <h1>{{ t('Semua sertifikat saya') }}</h1>
-  {% if total %}<span class="hint">{{ t('certificates_found', count=total) }}</span>{% endif %}
+<div class="pg-head">
+  <p class="pg-head__eyebrow"><span aria-hidden="true"></span>{{ t('Sertifikat') }}</p>
+  <h1 id="certs-all-title">{{ t('Semua sertifikat saya') }}</h1>
+  <p class="pg-head__lead">{{ t('Sertifikat yang sudah terbit untuk kegiatan yang Anda selesaikan. Setiap sertifikat dapat diunduh dan diverifikasi keasliannya.') }}</p>
 </div>
+
 {% if items %}
-<div class="cert-grid cert-grid--showcase">
+<dl class="pg-stats">
+  <div class="pg-stat">
+    <dt>{{ t('Sertifikat terbit') }}</dt>
+    <dd>{{ total }}</dd>
+  </div>
+  {% if pages > 1 %}
+  <div class="pg-stat">
+    <dt>{{ t('Halaman') }}</dt>
+    <dd>{{ page }}<span class="pg-stat__sub">/ {{ pages }}</span></dd>
+  </div>
+  {% endif %}
+</dl>
+
+<div class="cert-grid cert-grid--mine">
   {% for j in items %}
-  <article class="cert-card">
-    <span class="cert-card__meta">{{ display_label(j.event.jenis) }}</span>
-    <strong class="cert-card__title">{{ j.event.judul }}</strong>
-    <span class="hint">{{ j.event.tanggal }}</span>
-    <span class="hint cert-card__number">{{ t('Nomor:') }} {{ j.cert.nomor }}</span>
-    <div class="journey__links cert-card__actions">
-      <a class="pill pill--success" href="{{ url_for('documents.download_certificate', certificate_id=j.cert._id) }}">{{ t('Unduh PDF') }}</a>
-      <a class="pill" href="{{ url_for('documents.verify', code=j.cert.kode_verifikasi) }}">{{ t('Verifikasi') }}</a>
+  {% set dt = tanggal_panjang(j.event.tanggal).split() if j.event.tanggal else [] %}
+  <article class="cert-card cert-card--issued">
+    <span class="cert-card__seal" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.2"/><path d="M8.5 13.6 7 21l5-2.6L17 21l-1.5-7.4"/></svg>
+    </span>
+    <div class="cert-card__body">
+      <span class="cert-card__meta">{{ display_label(j.event.jenis) }}</span>
+      <strong class="cert-card__title">{{ j.event.judul }}</strong>
+      <dl class="cert-card__facts">
+        <div><dt>{{ t('Tanggal') }}</dt><dd><time datetime="{{ j.event.tanggal }}">{{ tanggal_panjang(j.event.tanggal) if j.event.tanggal else '-' }}</time></dd></div>
+        <div><dt>{{ t('Nomor') }}</dt><dd class="mono">{{ j.cert.nomor }}</dd></div>
+      </dl>
+    </div>
+    <div class="cert-card__actions">
+      <a class="btn btn--sm" href="{{ url_for('documents.download_certificate', certificate_id=j.cert._id) }}">{{ t('Unduh PDF') }}</a>
+      <a class="btn btn--ghost btn--sm" href="{{ url_for('documents.verify', code=j.cert.kode_verifikasi) }}">{{ t('Verifikasi') }}</a>
     </div>
   </article>
   {% endfor %}
 </div>
 {% else %}
-<div class="empty" role="status">{{ t('Belum ada sertifikat.') }}</div>
+<div class="cert-empty" role="status">
+  <div class="cert-blank" aria-hidden="true">
+    <span class="cert-blank__seal">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.2"/><path d="M8.5 13.6 7 21l5-2.6L17 21l-1.5-7.4"/></svg>
+    </span>
+    <span class="cert-blank__rule cert-blank__rule--wide"></span>
+    <span class="cert-blank__rule"></span>
+    <span class="cert-blank__rule cert-blank__rule--short"></span>
+    <span class="cert-blank__sign"></span>
+  </div>
+  <div class="cert-empty__body">
+    <strong>{{ t('Belum ada sertifikat') }}</strong>
+    <p class="hint">{{ t('Sertifikat terbit otomatis setelah kehadiran Anda dicatat panitia.') }}</p>
+    <ol class="cert-empty__flow">
+      <li>{{ t('Ikuti kegiatan') }}</li>
+      <li>{{ t('Hadir dan check-in') }}</li>
+      <li>{{ t('Sertifikat terbit') }}</li>
+    </ol>
+  </div>
+</div>
 {% endif %}
+
 {% with endpoint='home.certificates', label=t('Halaman') ~ ' ' ~ t('Sertifikat saya') %}
 {% include '_pagination.html' %}
 {% endwith %}

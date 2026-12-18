@@ -1,4 +1,62 @@
 {% extends "base.html" %}
+{%- macro cat_card(item, today) -%}
+{% set lewat = item.tanggal and item.tanggal < today %}
+{% set dd = tanggal_panjang(item.tanggal).split() if item.tanggal else [] %}
+<article class="cat-card">
+  <span class="cat-card__media">
+    <span class="catalog-media-fallback" aria-hidden="true">
+      {% if dd %}<strong>{{ dd[0] }}</strong><span>{{ dd[1][:3] }} {{ dd[2] }}</span>{% endif %}
+      <em>{{ display_label(item.jenis) }}</em>
+    </span>
+    {% if item.poster %}
+    <img class="cat-card__img" src="{{ url_for('static', filename='uploads/events/' ~ item.poster) }}" alt="{{ t('poster_alt') }}: {{ item.judul }}" loading="lazy" decoding="async" onerror="this.remove()">
+    {% endif %}
+    {% if lewat %}<span class="cat-card__stamp">{{ t('status_selesai') }}</span>{% endif %}
+  </span>
+  <span class="cat-card__top">
+    {% if dd %}
+    <time class="cat-card__date" datetime="{{ item.tanggal }}" aria-label="{{ tanggal_panjang(item.tanggal) }}">
+      <strong>{{ dd[0] }}</strong>
+      <span>{{ dd[1][:3] }} {{ dd[2] }}</span>
+    </time>
+    {% endif %}
+    <span class="cat-card__chips">
+      {% if item.kategori_nama and item.kategori_nama != '-' %}
+      <span class="cat-chip">{{ item.kategori_nama }}</span>
+      {% else %}
+      <span class="cat-chip">{{ display_label(item.jenis) }}</span>
+      {% endif %}
+      {% if item.kapasitas_terpenuhi %}<span class="cat-chip cat-chip--warn">{{ t('quota_full') }}</span>{% endif %}
+    </span>
+  </span>
+  <h2 class="cat-card__title"><a href="{{ url_for('master.event_detail', event_id=item._id) }}">{{ item.judul }}</a></h2>
+  {% if item.tema %}<p class="cat-card__theme">{{ item.tema }}</p>{% endif %}
+  <ul class="cat-card__meta">
+    {% if item.waktu_mulai %}
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
+      <span>{{ item.waktu_mulai }}{% if item.waktu_selesai %}–{{ item.waktu_selesai }}{% endif %}</span>
+    </li>
+    {% endif %}
+    {% if item.lokasi %}
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s6.5-6.1 6.5-11a6.5 6.5 0 1 0-13 0C5.5 14.9 12 21 12 21Z"/><circle cx="12" cy="10" r="2.4"/></svg>
+      <span>{{ item.lokasi }}</span>
+    </li>
+    {% endif %}
+    {% if item.narasumber %}
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M5.5 20c.7-3.4 3.3-5.4 6.5-5.4s5.8 2 6.5 5.4"/></svg>
+      <span>{{ item.narasumber }}</span>
+    </li>
+    {% endif %}
+  </ul>
+  <span class="cat-card__footer">
+    <span class="catalog-price">{% if item.biaya and item.biaya > 0 %}Rp {{ '{:,.0f}'.format(item.biaya|float).replace(',', '.') }}{% else %}{{ t('Gratis') }}{% endif %}</span>
+    <span class="catalog-cta">{{ t('events_details') }} <span aria-hidden="true">→</span></span>
+  </span>
+</article>
+{%- endmacro %}
 {% block content %}
 {% set q_judul = filters.get('judul', '') %}
 {% set q_kategori = filters.get('kategori', '') %}
@@ -63,116 +121,142 @@
 </div>
 
 {% if admin_view %}
-{# Daftar kerja admin: tabel pindai-cepat dengan kolom antrean dan aksi langsung. #}
+{# Meja kerja admin: satu baris per kegiatan, siap dipindai dan langsung ditindak. #}
 {% if items %}
-<div class="table-scroll">
-  <table class="admin-events-table">
-    <thead>
-      <tr>
-        <th scope="col">{{ t('col_event') }}</th>
-        <th scope="col">{{ t('col_schedule') }}</th>
-        <th scope="col">{{ t('col_kind') }}</th>
-        <th scope="col">{{ t('col_fee') }}</th>
-        <th scope="col">{{ t('col_registrants') }}</th>
-        <th scope="col">{{ t('col_queue') }}</th>
-        <th scope="col">{{ t('col_actions') }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for item in items %}
-      {% set lewat = item.tanggal and item.tanggal < today %}
-      <tr>
-        <td class="admin-events-table__event">
-          <a class="admin-events-table__title" href="{{ url_for('master.event_detail', event_id=item._id) }}">{{ item.judul }}</a>
-          {% if item.tema %}<span class="admin-events-table__theme">{{ item.tema }}</span>{% endif %}
-          <span class="admin-events-table__meta">{{ t('col_narasumber') }}: {{ item.narasumber }}</span>
-        </td>
-        <td class="admin-events-table__schedule">
-          <span class="admin-events-table__date">{{ tanggal_panjang(item.tanggal) }}</span>
-          {% if item.waktu_mulai %}<span class="admin-events-table__time">{{ item.waktu_mulai }}{% if item.waktu_selesai %}–{{ item.waktu_selesai }}{% endif %}</span>{% endif %}
-        </td>
-        <td><span class="badge badge--muted">{{ display_label(item.jenis) }}</span></td>
-        <td class="admin-events-table__fee">{% if item.biaya and item.biaya > 0 %}Rp {{ '{:,.0f}'.format(item.biaya|float).replace(',', '.') }}{% else %}{{ t('Gratis') }}{% endif %}</td>
-        <td class="admin-events-table__count">
-          <strong>{{ item.jumlah_pendaftar }}{% if item.kuota %} / {{ item.kuota }}{% endif %}</strong>
-          {% if item.menunggu or item.terima or item.tolak %}
-          <span class="admin-events-table__count-detail">
-            {% if item.menunggu %}<span class="badge badge--warn">{{ item.menunggu }} {{ t('menunggu_short') }}</span>{% endif %}
-            {% if item.terima %}<span class="badge badge--success">{{ item.terima }} {{ t('diterima_short') }}</span>{% endif %}
-            {% if item.tolak %}<span class="badge badge--danger">{{ item.tolak }} {{ t('ditolak_short') }}</span>{% endif %}
-          </span>
-          {% endif %}
-        </td>
-        <td class="admin-events-table__queue">
-          {% if item.menunggu or item.bayar_menunggu %}
-            {% if item.menunggu %}<span class="queue-chip queue-chip--warn">{{ item.menunggu }} {{ t('queue_reg_pending') }}</span>{% endif %}
-            {% if item.bayar_menunggu %}<span class="queue-chip queue-chip--warn">{{ item.bayar_menunggu }} {{ t('queue_pay_pending') }}</span>{% endif %}
-          {% else %}<span class="hint">{{ t('queue_none') }}</span>{% endif %}
-        </td>
-        <td class="admin-events-table__actions">
-          <div class="admin-events-table__actions-inner">
-            <a class="btn btn--sm btn--ghost" href="{{ url_for('master.event_edit', event_id=item._id) }}">{{ t('edit_event') }}</a>
-            <a class="btn btn--sm btn--ghost" href="{{ url_for('master.people', event_id=item._id) }}">{{ t('manage_people') }}</a>
-            <a class="btn btn--sm btn--ghost" href="{{ url_for('master.schedule', event_id=item._id) }}">{{ t('manage_schedule') }}</a>
-            <a class="btn btn--sm btn--ghost" href="{{ url_for('reports.report', event_id=item._id) }}">{{ t('report_event') }}</a>
-          </div>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div class="worklist">
+  {% for item in items %}
+  {% set total = item.jumlah_pendaftar or 0 %}
+  <article class="work-row">
+    <span class="work-row__poster" aria-hidden="true">
+      {% if item.poster %}
+      <img src="{{ url_for('static', filename='uploads/events/' ~ item.poster) }}" alt="" loading="lazy">
+      {% else %}
+      <span class="work-row__poster-fallback">{{ display_label(item.jenis)[:2] }}</span>
+      {% endif %}
+    </span>
+
+    <div class="work-row__main">
+      <div class="work-row__head">
+        <span class="work-row__kind">{{ display_label(item.jenis) }}</span>
+        <span class="badge {{ 'badge--warn' if item.kapasitas_terpenuhi else 'badge--success' }}">{{ t('quota_full') if item.kapasitas_terpenuhi else t('quota_open') }}</span>
+      </div>
+      <h2 class="work-row__title"><a href="{{ url_for('master.event_detail', event_id=item._id) }}">{{ item.judul }}</a></h2>
+      {% if item.tema %}<p class="work-row__theme">{{ item.tema }}</p>{% endif %}
+      <ul class="work-row__meta">
+        <li><time datetime="{{ item.tanggal }}">{{ tanggal_panjang(item.tanggal) }}</time>{% if item.waktu_mulai %} · {{ item.waktu_mulai }}{% if item.waktu_selesai %}–{{ item.waktu_selesai }}{% endif %}{% endif %}</li>
+        {% if item.lokasi %}<li>{{ item.lokasi }}</li>{% endif %}
+        {% if item.narasumber %}<li>{{ item.narasumber }} {{ t('narasumber') }}</li>{% endif %}
+      </ul>
+    </div>
+
+    <div class="work-row__side">
+      <p class="work-row__count">
+        <strong>{{ total }}</strong>{% if item.kuota %}<span class="work-row__quota"> / {{ item.kuota }}</span>{% endif %}
+        <span class="work-row__count-label">{{ t('pendaftar') }}</span>
+      </p>
+      <span class="seg-bar" aria-hidden="true">
+        <span class="seg-bar__ok" style="flex: {{ item.terima or 0 }}"></span>
+        <span class="seg-bar__wait" style="flex: {{ item.menunggu or 0 }}"></span>
+        <span class="seg-bar__no" style="flex: {{ item.tolak or 0 }}"></span>
+      </span>
+      <div class="work-row__chips">
+        {% if item.menunggu %}<span class="badge badge--warn">{{ item.menunggu }} {{ t('menunggu_short') }}</span>{% endif %}
+        {% if item.terima %}<span class="badge badge--success">{{ item.terima }} {{ t('diterima_short') }}</span>{% endif %}
+        {% if item.tolak %}<span class="badge badge--danger">{{ item.tolak }} {{ t('ditolak_short') }}</span>{% endif %}
+        {% if item.bayar_menunggu %}<span class="badge badge--warn">{{ item.bayar_menunggu }} {{ t('queue_pay_pending') }}</span>{% endif %}
+        {% if not item.menunggu and not item.terima and not item.tolak and not item.bayar_menunggu %}<span class="hint">{{ t('queue_none') }}</span>{% endif %}
+      </div>
+    </div>
+
+    <div class="work-row__actions">
+      <a class="btn btn--sm btn--ghost" href="{{ url_for('master.event_edit', event_id=item._id) }}">{{ t('edit_event') }}</a>
+      <a class="btn btn--sm btn--ghost" href="{{ url_for('master.people', event_id=item._id) }}">{{ t('manage_people') }}</a>
+      <a class="btn btn--sm btn--ghost" href="{{ url_for('master.schedule', event_id=item._id) }}">{{ t('manage_schedule') }}</a>
+      <a class="btn btn--sm btn--ghost" href="{{ url_for('reports.report', event_id=item._id) }}">{{ t('report_event') }}</a>
+    </div>
+  </article>
+  {% endfor %}
 </div>
 {% else %}
 <div class="empty" role="status">{{ t('empty_events_admin') }}</div>
 {% endif %}
 {% else %}
+{# Katalog peserta: satu kegiatan disorot dengan poster besar, sisanya grid poster. #}
 {% if items %}
-<div class="event-catalog" aria-labelledby="events-title">
-  {% for item in items %}
-  {% set lewat = item.tanggal and item.tanggal < today %}
-  <article class="event-tile">
-    {% if item.poster %}
-    <img class="event-tile__poster" src="{{ url_for('static', filename='uploads/events/' ~ item.poster) }}" alt="{{ t('poster_alt') }}: {{ item.judul }}" loading="lazy" decoding="async">
-    {% endif %}
-    <span class="event-tile__top">
-      <span class="event-tile__category">{% if item.kategori_nama and item.kategori_nama != '-' %}{{ item.kategori_nama }}{% else %}{{ display_label(item.jenis) }}{% endif %}</span>
-      <span class="event-tile__status {{ 'is-done' if lewat else 'is-open' }}">{{ t('status_selesai') if lewat else t('status_dibuka') }}</span>
+{% set lead = namespace(item=none) %}
+{% for it in items %}
+  {%- if lead.item is none and it.tanggal and it.tanggal >= today -%}{% set lead.item = it %}{%- endif -%}
+{% endfor %}
+{% if lead.item is none %}{% set lead.item = items[0] %}{% endif %}
+{% set featured = lead.item %}
+{% set fd = tanggal_panjang(featured.tanggal).split() if featured.tanggal else [] %}
+{% set groups = namespace(soon=[], past=[]) %}
+{% for it in items %}
+  {%- if it._id != featured._id -%}
+    {%- if it.tanggal and it.tanggal < today -%}{% set _ = groups.past.append(it) %}{%- else -%}{% set _ = groups.soon.append(it) %}{%- endif -%}
+  {%- endif -%}
+{% endfor %}
+
+<section class="catalog-lead" aria-label="{{ t('Kegiatan unggulan') }}">
+  <a class="catalog-lead__card" href="{{ url_for('master.event_detail', event_id=featured._id) }}">
+    <span class="catalog-lead__media">
+      <span class="catalog-media-fallback" aria-hidden="true">
+        {% if fd %}<strong>{{ fd[0] }}</strong><span>{{ fd[1][:3] }} {{ fd[2] }}</span>{% endif %}
+        <em>{{ display_label(featured.jenis) }}</em>
+      </span>
+      {% if featured.poster %}
+      <img src="{{ url_for('static', filename='uploads/events/' ~ featured.poster) }}" alt="{{ t('poster_alt') }}: {{ featured.judul }}" loading="eager" decoding="async" onerror="this.remove()">
+      {% endif %}
+      {% if fd %}
+      <time class="catalog-lead__date" datetime="{{ featured.tanggal }}" aria-label="{{ tanggal_panjang(featured.tanggal) }}">
+        <strong>{{ fd[0] }}</strong>
+        <span>{{ fd[1][:3] }} {{ fd[2] }}</span>
+      </time>
+      {% endif %}
     </span>
-    <h2 class="event-tile__title">
-      <a href="{{ url_for('master.event_detail', event_id=item._id) }}">{{ item.judul }}</a>
-    </h2>
-    {% if item.tema %}<p class="event-tile__theme">{{ item.tema }}</p>{% endif %}
-    <ul class="event-tile__meta">
-      <li>
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M8 3.5v4M16 3.5v4M3.5 10.5h17"/></svg>
-        <span>{{ tanggal_panjang(item.tanggal) }}{% if item.waktu_mulai %}, {{ item.waktu_mulai }}{% if item.waktu_selesai %}–{{ item.waktu_selesai }}{% endif %}{% endif %}</span>
-      </li>
-      {% if item.narasumber %}
-      <li>
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M5.5 20c.7-3.4 3.3-5.4 6.5-5.4s5.8 2 6.5 5.4"/></svg>
-        <span>{{ item.narasumber }}</span>
-      </li>
-      {% endif %}
-      {% if item.lokasi %}
-      <li>
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s6.5-6.1 6.5-11a6.5 6.5 0 1 0-13 0C5.5 14.9 12 21 12 21Z"/><circle cx="12" cy="10" r="2.4"/></svg>
-        <span>{{ item.lokasi }}</span>
-      </li>
-      {% endif %}
-      {% if item.kuota %}
-      <li>
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 19.5c0-3 2.2-5 5-5s5 2 5 5"/><circle cx="9" cy="7.5" r="3"/><path d="M16 15.2c2.2.4 3.8 2.1 3.8 4.3M15.5 5.2a3 3 0 0 1 0 5.6"/></svg>
-        <span>{{ item.jumlah_pendaftar or 0 }} / {{ item.kuota }} {{ t('pendaftar') }}</span>
-      </li>
-      {% endif %}
-    </ul>
-    <span class="event-tile__footer">
-      <span class="event-tile__price{{ '' if item.biaya and item.biaya > 0 else ' is-free' }}">{% if item.biaya and item.biaya > 0 %}Rp {{ '{:,.0f}'.format(item.biaya|float).replace(',', '.') }}{% else %}{{ t('Gratis') }}{% endif %}</span>
-      <span class="event-tile__link">{{ t('events_details') }} <span aria-hidden="true">→</span></span>
+    <span class="catalog-lead__body">
+      <span class="catalog-lead__kicker">{{ t('Agenda') }} · {{ display_label(featured.jenis) }}</span>
+      <strong class="catalog-lead__title">{{ featured.judul }}</strong>
+      {% if featured.tema %}<span class="catalog-lead__theme">{{ featured.tema }}</span>{% endif %}
+      <span class="catalog-lead__facts">
+        <span class="catalog-fact">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>
+          <span>{% if featured.waktu_mulai %}{{ featured.waktu_mulai }}{% if featured.waktu_selesai %}–{{ featured.waktu_selesai }}{% endif %}{% else %}{{ tanggal_panjang(featured.tanggal) }}{% endif %}</span>
+        </span>
+        {% if featured.lokasi %}
+        <span class="catalog-fact">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s6.5-6.1 6.5-11a6.5 6.5 0 1 0-13 0C5.5 14.9 12 21 12 21Z"/><circle cx="12" cy="10" r="2.4"/></svg>
+          <span>{{ featured.lokasi }}</span>
+        </span>
+        {% endif %}
+        {% if featured.narasumber %}
+        <span class="catalog-fact">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M5.5 20c.7-3.4 3.3-5.4 6.5-5.4s5.8 2 6.5 5.4"/></svg>
+          <span>{{ featured.narasumber }}</span>
+        </span>
+        {% endif %}
+      </span>
+      <span class="catalog-lead__foot">
+        <span class="catalog-price">{% if featured.biaya and featured.biaya > 0 %}Rp {{ '{:,.0f}'.format(featured.biaya|float).replace(',', '.') }}{% else %}{{ t('Gratis') }}{% endif %}</span>
+        <span class="catalog-cta">{{ t('events_details') }} <span aria-hidden="true">→</span></span>
+      </span>
     </span>
-  </article>
-  {% endfor %}
+  </a>
+</section>
+
+{% if groups.soon %}
+<div class="catalog-group">
+  <h2 class="catalog-heading"><span aria-hidden="true">01</span> {{ t('Akan datang') }} <span class="catalog-heading__count">{{ groups.soon|length }}</span></h2>
+  <div class="catalog-grid{{ ' catalog-grid--solo' if groups.soon|length == 1 else '' }}">{% for item in groups.soon %}{{ cat_card(item, today) }}{% endfor %}</div>
 </div>
+{% endif %}
+
+{% if groups.past %}
+<div class="catalog-group catalog-group--past">
+  <h2 class="catalog-heading"><span aria-hidden="true">02</span> {{ t('Sudah berlangsung') }} <span class="catalog-heading__count">{{ groups.past|length }}</span></h2>
+  <div class="catalog-grid{{ ' catalog-grid--solo' if groups.past|length == 1 else '' }}">{% for item in groups.past %}{{ cat_card(item, today) }}{% endfor %}</div>
+</div>
+{% endif %}
 {% else %}
 <div class="empty" role="status">{{ t('Tidak ada kegiatan yang sesuai. Coba ubah filter atau') }} <a href="{{ url_for('master.events') }}">{{ t('reset pencarian') }}</a>.</div>
 {% endif %}

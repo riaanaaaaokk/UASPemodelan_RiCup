@@ -1,37 +1,123 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-head">
-  <div>
+{%- macro initials(name) -%}
+{%- set plain = (name or "?")|string|trim -%}
+{%- set parts = plain.split() -%}
+{{- (parts[0][:1] ~ (parts[1][:1] if parts|length > 1 else ""))|upper -}}
+{%- endmacro -%}
+{%- macro has_photo(item) -%}
+{{- 'yes' if item.foto and item.foto|string|trim not in ('None', 'none', '') else '' -}}
+{%- endmacro -%}
+
+<header class="spk-head">
+  <div class="spk-head__copy">
+    <p class="spk-head__eyebrow">{{ t('Panel narasumber') }}</p>
     <h1>{{ t('nav_speakers') }}</h1>
-    <p class="page-head__sub">{{ t('speakers_page_sub') }}</p>
+    <p class="spk-head__lead">{{ t('speakers_page_sub') }}</p>
+    <a class="btn spk-head__cta" href="{{ url_for('master.speaker_add') }}">
+      <span aria-hidden="true">+</span> {{ t('Tambah narasumber') }}
+    </a>
   </div>
-  <a class="btn" href="{{ url_for('master.speaker_add') }}">{{ t('Tambah narasumber') }}</a>
-</div>
-<div class="section-head">
-  <p class="results-count" role="status">{{ t('speakers_found', count=total) }}</p>
+  <dl class="spk-head__stats">
+    <div>
+      <dd>{{ overall }}</dd>
+      <dt>{{ t('Narasumber') }}</dt>
+    </div>
+    <div{{ ' class="is-ok"'|safe if overall and complete == overall }}>
+      <dd>{{ complete }}</dd>
+      <dt>{{ t('Profil lengkap') }}</dt>
+    </div>
+    <div{{ ' class="is-warn"'|safe if with_photo < overall }}>
+      <dd>{{ overall - with_photo }}</dd>
+      <dt>{{ t('Tanpa foto') }}</dt>
+    </div>
+  </dl>
+</header>
+
+<form class="spk-search" method="get" action="{{ url_for('master.speaker_list') }}" role="search">
+  <label class="spk-search__field">
+    <span class="spk-search__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    </span>
+    <span class="sr-only">{{ t('Cari nama, institusi, atau jabatan') }}</span>
+    <input type="search" name="q" value="{{ keyword }}" placeholder="{{ t('Cari nama, institusi, atau jabatan') }}" autocomplete="off">
+  </label>
+  <button class="btn spk-search__submit" type="submit">{{ t('Cari') }}</button>
+  {% if keyword %}
+  <a class="spk-search__clear" href="{{ url_for('master.speaker_list') }}">{{ t('Hapus pencarian') }}</a>
+  {% endif %}
+</form>
+
+<div class="spk-toolbar">
+  <p class="results-count" role="status">
+    {% if keyword %}{{ total }} {{ t('dari') }} {{ overall }} {{ t('narasumber') }}
+    {% else %}{{ t('speakers_found', count=total) }}{% endif %}
+  </p>
   {% if pages > 1 %}<span class="hint">{{ t('pagination', page=page, pages=pages) }}</span>{% endif %}
 </div>
-<div class="table-scroll">
-  <table class="user-list-table">
-    <thead><tr><th>{{ t('Nama') }}</th><th>{{ t('Institusi') }}</th><th>{{ t('Jabatan') }}</th><th>{{ t('Tindakan') }}</th></tr></thead>
-    <tbody>
-    {% for item in items %}<tr>
-      <td><strong class="speaker-name">{{ item.nama }}</strong></td>
-      <td>{{ item.institusi or '—' }}</td>
-      <td>{{ item.jabatan or '—' }}</td>
-      <td>
-        <div class="participant-actions">
-          <a href="{{ url_for('master.speaker_edit', speaker_id=item._id) }}">{{ t('Ubah') }}</a>
-          <form method="post" action="{{ url_for('master.speaker_delete', speaker_id=item._id) }}" onsubmit="return confirm({{ t('Hapus narasumber?')|tojson }})">
-            <button class="btn--danger participant-delete__button" type="submit" aria-label="{{ t('Hapus') }}" title="{{ t('Hapus') }}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button>
-          </form>
-        </div>
-      </td>
-    </tr>{% else %}<tr><td colspan="4" class="hint">{{ t('Belum ada narasumber.') }}</td></tr>{% endfor %}
-    </tbody>
-  </table>
+
+{% if items %}
+<ul class="spk-grid">
+  {% for item in items %}
+  {% set linked = links_by_speaker.get(item._id, 0) %}
+  <li class="spk-card">
+    <div class="spk-card__top">
+      {% if has_photo(item)|trim %}
+      <img class="spk-card__photo" src="{{ url_for('static', filename='uploads/speakers/' ~ item.foto) }}"
+           alt="{{ t('Foto') }} {{ item.nama }}" loading="lazy">
+      {% else %}
+      <span class="spk-card__photo spk-card__photo--initials" aria-hidden="true">{{ initials(item.nama) }}</span>
+      {% endif %}
+      <div class="spk-card__id">
+        <h2 class="spk-card__name">{{ item.nama }}</h2>
+        {% if item.jabatan %}<p class="spk-card__role">{{ item.jabatan }}</p>{% endif %}
+        {% if item.institusi %}
+        <p class="spk-card__org">
+          <span class="spk-card__org-dot" aria-hidden="true"></span>{{ item.institusi }}
+        </p>
+        {% endif %}
+      </div>
+      <span class="spk-card__state {{ 'is-ok' if has_photo(item)|trim else 'is-warn' }}">
+        {{ t('Foto siap') if has_photo(item)|trim else t('Tanpa foto') }}
+      </span>
+    </div>
+
+    {% if item.profil %}
+    <p class="spk-card__bio">{{ item.profil }}</p>
+    {% else %}
+    <p class="spk-card__bio spk-card__bio--empty">{{ t('Belum ada profil singkat.') }}</p>
+    {% endif %}
+
+    <div class="spk-card__foot">
+      <span class="spk-chip">{{ linked }} {{ t('kegiatan') }}</span>
+      {% if not item.institusi or not item.jabatan %}
+      <span class="spk-chip spk-chip--warn">{{ t('Profil belum lengkap') }}</span>
+      {% endif %}
+      <span class="spk-card__actions">
+        <a class="btn btn--sm btn--ghost" href="{{ url_for('master.speaker_edit', speaker_id=item._id) }}">{{ t('Ubah') }}</a>
+        <form method="post" action="{{ url_for('master.speaker_delete', speaker_id=item._id) }}" onsubmit="return confirm({{ t('Hapus narasumber?')|tojson }})">
+          <button class="btn--danger participant-delete__button" type="submit" aria-label="{{ t('Hapus') }} {{ item.nama }}" title="{{ t('Hapus') }}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button>
+        </form>
+      </span>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% elif keyword %}
+<div class="spk-empty" role="status">
+  <p class="spk-empty__title">{{ t('Tidak ada narasumber yang cocok') }}</p>
+  <p class="spk-empty__note">“{{ keyword }}” — {{ t('Coba kata kunci lain atau') }}
+    <a href="{{ url_for('master.speaker_list') }}">{{ t('Hapus pencarian') }}</a>.</p>
 </div>
-{% with endpoint='master.speaker_list', label=t('Halaman') ~ ' ' ~ t('nav_speakers') %}
+{% else %}
+<div class="spk-empty" role="status">
+  <p class="spk-empty__title">{{ t('Belum ada narasumber.') }}</p>
+  <p class="spk-empty__note">{{ t('Tambahkan narasumber agar jadwal dan materi bisa ditautkan.') }}</p>
+  <a class="btn" href="{{ url_for('master.speaker_add') }}">{{ t('Tambah narasumber') }}</a>
+</div>
+{% endif %}
+
+{% with endpoint='master.speaker_list', label=t('Halaman') ~ ' ' ~ t('nav_speakers'), params=({'q': keyword} if keyword else {}) %}
 {% include '_pagination.html' %}
 {% endwith %}
 {% endblock %}

@@ -24,7 +24,7 @@ def admin_overview(today):
         ("events", {}), ("users", {"role": "peserta"}), ("speakers", {}))}
     statuses = {status: col("registrations").count_documents({"status": status})
                 for status in ("menunggu", "diterima", "ditolak")}
-    events = list(col("events").find({}, {"judul": 1, "jenis": 1, "tanggal": 1}).sort("tanggal", -1))
+    events = list(col("events").find({}, {"judul": 1, "jenis": 1, "tanggal": 1, "poster": 1}).sort("tanggal", -1))
     registrations = list(col("registrations").find({}, {"event_id": 1, "user_id": 1, "status": 1}))
     certificates = list(col("certificates").find({}, {"registration_id": 1}))
     certified = {c["registration_id"] for c in certificates}

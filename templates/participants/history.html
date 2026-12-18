@@ -1,39 +1,88 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="section-head">
-  <h1>{{ t('Riwayat kegiatan saya') }}</h1>
-  {% if items %}<span class="hint">{{ t('history_found', count=rows|length) }}</span>{% endif %}
+{% set cert_count = namespace(n=0) %}
+{% for row in rows %}{% if row.cert %}{% set cert_count.n = cert_count.n + 1 %}{% endif %}{% endfor %}
+
+<div class="pg-head">
+  <p class="pg-head__eyebrow"><span aria-hidden="true"></span>{{ t('Riwayat kegiatan') }}</p>
+  <h1 id="history-title">{{ t('Riwayat kegiatan saya') }}</h1>
+  <p class="pg-head__lead">{{ t('Semua kegiatan yang pernah Anda ikuti, lengkap dengan status pendaftaran dan sertifikatnya.') }}</p>
 </div>
 
 {% if rows %}
-<div class="history-list">
+<dl class="pg-stats">
+  <div class="pg-stat">
+    <dt>{{ t('Kegiatan diikuti') }}</dt>
+    <dd>{{ rows|length }}</dd>
+  </div>
+  <div class="pg-stat">
+    <dt>{{ t('Sertifikat') }}</dt>
+    <dd>{{ cert_count.n }}</dd>
+  </div>
+  <div class="pg-stat">
+    <dt>{{ t('Menunggu sertifikat') }}</dt>
+    <dd {% if rows|length - cert_count.n > 0 %}class="is-warn"{% endif %}>{{ rows|length - cert_count.n }}</dd>
+  </div>
+</dl>
+
+<div class="pg-section-head">
+  <h2>{{ t('Riwayat kegiatan') }}</h2>
+  <span class="hint">{{ t('history_found', count=rows|length) }}</span>
+</div>
+
+<ol class="hist-list" aria-labelledby="history-title">
   {% for row in rows %}
-  <article class="history-item">
-    <div class="history-item__main">
-      <h2 class="history-item__title">
+  {% set dt = tanggal_panjang(row.event.tanggal).split() if row.event.tanggal else [] %}
+  <li class="hist-row{{ ' hist-row--cert' if row.cert else '' }}">
+    <span class="hist-row__media">
+      <span class="hist-row__fallback" aria-hidden="true">
+        {% if dt %}<strong>{{ dt[0] }}</strong><span>{{ dt[1][:3] }} {{ dt[2] }}</span>{% endif %}
+        <em>{{ display_label(row.event.jenis) }}</em>
+      </span>
+      {% if row.event.poster %}
+      <img src="{{ url_for('static', filename='uploads/events/' ~ row.event.poster) }}" alt="{{ t('poster_alt') }}: {{ row.event.judul }}" loading="lazy" decoding="async" onerror="this.remove()">
+      {% endif %}
+    </span>
+    <span class="hist-row__main">
+      <span class="hist-row__date">
+        {% if dt %}<strong>{{ dt[0] }} {{ dt[1][:3] }} {{ dt[2] }}</strong>{% endif %}
+      </span>
+      <h2 class="hist-row__title">
         <a href="{{ url_for('master.event_detail', event_id=row.event._id) }}">{{ row.event.judul }}</a>
       </h2>
-      <p class="history-item__meta">
-        <span>{{ row.event.tanggal }}</span>
-        {% if row.event.jenis %}<span>{{ display_label(row.event.jenis) }}</span>{% endif %}
-        {% if row.event.lokasi %}<span>{{ row.event.lokasi }}</span>{% endif %}
-      </p>
-    </div>
-    <div class="history-item__side">
-      <span class="badge badge--{{ 'success' if row.cert else 'warn' }}">{{ display_label('selesai') if row.cert else display_label(row.status) }}</span>
+      <span class="hist-row__meta">
+        <span class="cat-chip">{{ display_label(row.event.jenis) }}</span>
+        {% if row.event.lokasi %}<span class="hist-row__place">{{ row.event.lokasi }}</span>{% endif %}
+      </span>
+    </span>
+    <span class="hist-row__end">
       {% if row.cert %}
-      <div class="history-item__actions">
-        <a class="pill pill--success" href="{{ url_for('documents.download_certificate', certificate_id=row.cert._id) }}">{{ t('Unduh sertifikat') }}</a>
-        <a class="pill" href="{{ url_for('documents.verify', code=row.cert.kode_verifikasi) }}">{{ t('Verifikasi') }}</a>
-      </div>
+      <span class="badge badge--success">{{ t('Sertifikat terbit') }}</span>
       {% else %}
-      <span class="hint">{{ t('Sertifikat belum terbit') }}</span>
+      {% if row.reg.status == 'ditolak' %}
+      <span class="badge badge--danger">{{ display_label(row.reg.status) }}</span>
+      {% else %}
+      <span class="badge badge--warn">{{ t('Sertifikat belum terbit') }}</span>
       {% endif %}
-    </div>
-  </article>
+      {% endif %}
+      <span class="hist-row__actions">
+        {% if row.cert %}
+        <a class="btn btn--sm" href="{{ url_for('documents.download_certificate', certificate_id=row.cert._id) }}">{{ t('Unduh PDF') }}</a>
+        <a class="btn btn--ghost btn--sm" href="{{ url_for('documents.verify', code=row.cert.kode_verifikasi) }}">{{ t('Verifikasi') }}</a>
+        {% endif %}
+      </span>
+    </span>
+  </li>
   {% endfor %}
-</div>
+</ol>
 {% else %}
-<div class="empty" role="status">{{ t('Belum ada riwayat kegiatan.') }}</div>
+<div class="pg-empty" role="status">
+  <span class="pg-empty__icon" aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v4h4"/><path d="M12 8v4.4l3 1.7"/></svg>
+  </span>
+  <strong>{{ t('Belum ada riwayat kegiatan.') }}</strong>
+  <p class="hint">{{ t('Kegiatan yang sudah Anda ikuti akan tercatat di sini beserta sertifikatnya.') }}</p>
+  <a class="btn btn--sm" href="{{ url_for('master.events') }}">{{ t('Jelajahi kegiatan') }} <span aria-hidden="true">→</span></a>
+</div>
 {% endif %}
 {% endblock %}

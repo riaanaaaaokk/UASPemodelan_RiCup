@@ -31,7 +31,7 @@ def index():
     preview = 5
     per_page = 10
 
-    events = list(col("events").find({}, {"judul": 1, "tanggal": 1, "jenis": 1}).sort(
+    events = list(col("events").find({}, {"judul": 1, "tanggal": 1, "jenis": 1, "poster": 1}).sort(
         [("tanggal", -1), ("_id", -1)]))
     present_by_event = _present_by_event()
 

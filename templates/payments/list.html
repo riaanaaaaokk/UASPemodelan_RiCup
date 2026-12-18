@@ -34,12 +34,19 @@
       <span class="event-accordion__chevron" aria-hidden="true">
         <svg viewBox="0 0 24 24" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
       </span>
+      <span class="event-accordion__poster" aria-hidden="true">
+        {% if event.poster %}
+        <img src="{{ url_for('static', filename='uploads/events/' ~ event.poster) }}" alt="" loading="lazy">
+        {% else %}
+        <span class="event-accordion__poster-fallback">{{ display_label(event.get('jenis', ''))[:2] or '—' }}</span>
+        {% endif %}
+      </span>
       <span class="event-accordion__main">
         <span class="event-accordion__title">{{ event.judul }}</span>
         <span class="event-accordion__meta">
           <time datetime="{{ event.tanggal }}">{{ tanggal_panjang(event.tanggal) }}</time>
           <span aria-hidden="true">&middot;</span>
-          {{ display_label(event.jenis)|title }}
+          {{ display_label(event.get('jenis', ''))|title }}
           {% if group.total %}
           <span aria-hidden="true">&middot;</span>
           {{ t('payment_total', total=group.total) }}
