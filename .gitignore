@@ -56,3 +56,6 @@ ref/
 
 # Berkas kunci sementara Microsoft Office
 ~$*
+
+# local documentation builds
+modul/*.docx
