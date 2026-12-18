@@ -112,12 +112,12 @@ Setiap bab punya file naskahnya sendiri di `PENJELASAN_TEKNIS_MODUL.md` (bagian 
 | 5.2 Identitas Visual & Token CSS | Palet primary `#2563eb`, navy `#1e3a8a`/`#262b4f`, aksen `#facc15`, Lato self-hosted, radius, bayangan (dari `DESIGN.md`) | Tabel 5.1 (token warna) |
 | 5.3 Struktur Folder Frontend | `templates/` per domain, `static/css`, `static/js`, `static/uploads`, `static/images`, `fonts` | Tabel 5.2 |
 | 5.4 Halaman Publik & Peserta | Beranda (hero, statistik nyata, etalase kegiatan), daftar & filter kegiatan, detail, riwayat, sertifikat | **Gambar 5.1–5.5** |
-| 5.5 Halaman Admin | Beranda admin (KPI, perlu tindakan, status kegiatan), kategori, narasumber, kegiatan + form, jadwal/rundown, pendaftaran, kehadiran, pembayaran, laporan | **Gambar 5.6–5.12** |
+| 5.5 Halaman Admin | Beranda admin (KPI, perlu tindakan, status kegiatan), kategori, narasumber, kegiatan + form, narasumber & panitia, jadwal/rundown, pendaftaran, kehadiran, pembayaran, laporan | **Gambar 5.6–5.13** |
 | 5.6 Multi Bahasa (Language Switcher) | Tombol ID/EN `/lang/<code>`, `session['lang']`, `t()` di template | – |
 | 5.7 Pagination | Partial `_pagination.html` & `_pagination_event.html` | – |
 | 5.8 Interaksi JavaScript (`static/js/app.js`) | Sidebar drawer + overlay, accordion admin, filter tab, popover notifikasi, salin tautan, reveal-on-scroll, crop foto narasumber, panel info auth | – |
 | 5.9 Aksesibilitas & Responsif | skip-link, aria-current/label, fokus keyboard, target 44px, breakpoint 760px, `prefers-reduced-motion` | – |
-| 5.10 Pratinjau PDF & QR | Sertifikat, e-ticket, halaman verifikasi publik | **Gambar 5.13** (sertifikat + QR / halaman verify) |
+| 5.10 Pratinjau PDF & QR | Sertifikat, e-ticket, halaman verifikasi publik | **Gambar 5.14** (sertifikat + QR / halaman verify) |
 
 ### BAB VI MENJALANKAN DAN MENGUJI APLIKASI
 | Subbab | Isi | Tabel/Gambar |
@@ -134,7 +134,7 @@ Setiap bab punya file naskahnya sendiri di `PENJELASAN_TEKNIS_MODUL.md` (bagian 
 | 7.1 Pengenalan Aplikasi | Peran: Tamu, Peserta, Admin; arti status; alur peserta | **Gambar 7.1** (alur status) |
 | 7.2 Memulai Menggunakan Aplikasi | Register, login, lupa password, kenalan tampilan, ganti bahasa, tampilan HP | **Gambar 7.2–7.8** |
 | 7.3 Panduan untuk Peserta | Beranda/journey, cari & daftar kegiatan, upload bukti, makalah, kartu peserta, sertifikat, notifikasi, ulasan | **Gambar 7.9–7.16** |
-| 7.4 Panduan untuk Admin | Beranda KPI, kelola kategori/narasumber/kegiatan/rundown, verifikasi pendaftaran, check-in, verifikasi pembayaran, laporan & ekspor, penerbitan sertifikat | **Gambar 7.17–7.26** |
+| 7.4 Panduan untuk Admin | Beranda KPI, kelola kategori/narasumber/kegiatan/rundown, verifikasi pendaftaran, check-in, verifikasi pembayaran, laporan & ekspor, penerbitan sertifikat | **Gambar 7.17–7.28** |
 | 7.5 Pertanyaan yang Sering Diajukan (FAQ) | tabel Q&A | Tabel 7.1 |
 
 ### BAB VIII PENUTUP + DAFTAR PUSTAKA
@@ -210,11 +210,12 @@ Kesimpulan, saran pengembangan, daftar pustaka (Flask, Jinja2, MongoDB, PyMongo,
 | Gambar 5.6 | Beranda admin (KPI + perlu tindakan + status kegiatan) | `/` sebagai admin |
 | Gambar 5.7 | Form tambah/ubah kegiatan | `/admin/events/new` |
 | Gambar 5.8 | Susunan acara (rundown) + impor Excel | `/admin/events/<id>/schedule` |
-| Gambar 5.9 | Verifikasi pendaftaran (accordion per kegiatan) | `/admin/registrations` |
-| Gambar 5.10 | Verifikasi pembayaran + lihat bukti | `/admin/payments` |
-| Gambar 5.11 | Kehadiran / check-in | `/admin/attendance` |
-| Gambar 5.12 | Laporan kegiatan + ekspor peserta | `/admin/events/<id>/report` |
-| Gambar 5.13 | Sertifikat PDF + QR verifikasi + halaman `/verify/<kode>` | unduh sertifikat, lalu buka verify |
+| Gambar 5.9 | Kelola narasumber & panitia + pencarian panitia | `/admin/events/<id>/people` |
+| Gambar 5.10 | Verifikasi pendaftaran (accordion per kegiatan) | `/admin/registrations` |
+| Gambar 5.11 | Verifikasi pembayaran + lihat bukti | `/admin/payments` |
+| Gambar 5.12 | Kehadiran / check-in | `/admin/attendance` |
+| Gambar 5.13 | Laporan kegiatan + ekspor peserta | `/admin/events/<id>/report` |
+| Gambar 5.14 | Sertifikat PDF + QR verifikasi + halaman `/verify/<kode>` | unduh sertifikat, lalu buka verify |
 
 ### Bab VII (panduan pengguna)
 | Kode | Caption | Halaman & kondisi |
@@ -239,12 +240,14 @@ Kesimpulan, saran pengembangan, daftar pustaka (Flask, Jinja2, MongoDB, PyMongo,
 | Gambar 7.18 | Kelola kategori | `/admin/categories` |
 | Gambar 7.19 | Kelola narasumber + form foto | `/admin/speakers`, `/admin/speakers/new` |
 | Gambar 7.20 | Kelola kegiatan + form + poster | `/admin/events/new` |
-| Gambar 7.21 | Verifikasi pendaftaran | `/admin/registrations` |
-| Gambar 7.22 | Check-in kehadiran | `/admin/attendance` |
-| Gambar 7.23 | Verifikasi pembayaran | `/admin/payments` |
-| Gambar 7.24 | Laporan kegiatan & ekspor Excel | `/admin/events/<id>/report` |
-| Gambar 7.25 | Penerbitan sertifikat (unggah PDF / terbitkan) | `/admin/registrations` panel sertifikat |
-| Gambar 7.26 | Halaman verifikasi sertifikat publik | `/verify/<kode>` |
+| Gambar 7.21 | Kelola narasumber & panitia + pencarian panitia | `/admin/events/<id>/people` |
+| Gambar 7.22 | Susunan acara (rundown) + impor Excel | `/admin/events/<id>/schedule` |
+| Gambar 7.23 | Verifikasi pendaftaran | `/admin/registrations` |
+| Gambar 7.24 | Check-in kehadiran | `/admin/attendance` |
+| Gambar 7.25 | Verifikasi pembayaran | `/admin/payments` |
+| Gambar 7.26 | Laporan kegiatan & ekspor Excel | `/admin/events/<id>/report` |
+| Gambar 7.27 | Penerbitan sertifikat (unggah PDF / terbitkan) | `/admin/registrations` panel sertifikat |
+| Gambar 7.28 | Halaman verifikasi sertifikat publik | `/verify/<kode>` |
 
 ---
 
