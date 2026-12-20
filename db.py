@@ -1,23 +1,11 @@
-import os
+"""Shim kompatibilitas: modul inti ada di `core/db.py`.
 
-from dotenv import load_dotenv
-from pymongo import MongoClient
+Dipertahankan agar impor `from db import col` di seluruh proyek tetap berjalan
+tanpa diubah. Karena shim ini mengekspos ulang atribut modulnya lewat
+`globals().update()`, hasil monkeypatch seperti `db._client = ...` atau
+`patch.object(db, "col", ...)` tetap berlaku di `core.db`.
+"""
+from core import db as _core
 
-load_dotenv()
-
-MONGO_URI = os.environ.get("MONGO_URI")
-DB_NAME = os.environ.get("MONGO_DB", "seminar_conference")
-
-if not MONGO_URI:
-    raise RuntimeError(
-        "MONGO_URI belum diatur. Isi dengan connection string MongoDB Atlas "
-        "(contoh: mongodb+srv://user:password@cluster.xxxxx.mongodb.net)."
-    )
-
-_client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
-database = _client[DB_NAME]
-
-
-def col(name):
-    """Ambil koleksi MongoDB berdasarkan nama."""
-    return database[name]
+globals().update({name: value for name, value in vars(_core).items()
+                  if not name.startswith("__")})

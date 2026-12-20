@@ -279,10 +279,15 @@ Halaman beranda admin juga memuat pagination dan panel yang bisa dilipat.
 
 ```
 app.py              # create_app, filter template, konteks global
-db.py               # koneksi MongoDB, helper koleksi & GridFS
-i18n.py             # kamus teks ID/EN
-middleware.py       # proteksi route (login/admin)
 init_db.py          # inisialisasi koleksi, index, kategori, admin
+core/               # modul inti yang dipakai lintas domain
+  db.py             #   koneksi MongoDB, helper koleksi
+i18n.py             #   kamus teks ID/EN
+middleware.py       #   proteksi route (login/admin)
+timeutil.py         #   konvensi waktu: simpan UTC, tampil lokal
+db.py, i18n.py,     # shim 1 baris di root: meneruskan ke `core/`, supaya
+middleware.py,      #   impor lama (`from db import col`) tetap jalan
+timeutil.py
 models/             # model bantuan (attendance, user)
 routes/             # blueprint per domain
   auth.py           #   login, register, ganti bahasa
@@ -309,6 +314,8 @@ scripts/            # perkakas pengembangan (bukan bagian runtime web)
   migrate_time_utc.py  # migrasi sekali jalan: waktu lokal → UTC
   make_erd.py       #   buat ulang docs/erd_crowsfoot.svg + .png
   run_local.py      #   jalankan app dengan MongoDB tiruan di memori
+  (perintah di atas dijalankan dari akar proyek, mis.
+   `.venv\Scripts\python.exe scripts\seed_demo.py`)
 docs/               # ERD database
 DESIGN.md           # panduan tampilan
 PRODUCT.md          # ringkasan produk

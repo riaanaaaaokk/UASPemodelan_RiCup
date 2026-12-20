@@ -19,9 +19,9 @@ pymongo.MongoClient = mongomock.MongoClient
 from dotenv import load_dotenv
 load_dotenv(ROOT / ".env")
 
-import db
-db._client = mongomock.MongoClient()
-db.database = db._client[os.environ.get("MONGO_DB", "seminar_conference")]
+from core import db as core_db
+core_db._client = mongomock.MongoClient()
+core_db.database = core_db._client[os.environ.get("MONGO_DB", "seminar_conference")]
 
 import init_db
 import seed_many

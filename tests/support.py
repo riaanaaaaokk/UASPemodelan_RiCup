@@ -3,6 +3,9 @@
 Semua tes berjalan tanpa MongoDB sungguhan. Modul ini mengganti `col` di setiap
 modul yang memakainya dengan `FakeDB`, sehingga tidak ada satu pun kueri yang
 menyentuh database asli.
+
+Catatan: `core.db` ikut di-patch. Shim `db.py` hanya mengimpor ulang nama pada
+saat impor, jadi tanpa ini `db.col` akan kembali menunjuk koleksi asli.
 """
 import importlib
 import os
@@ -21,6 +24,7 @@ from models.user import User
 COL_MODULES = (
     "app",
     "db",
+    "core.db",
     "models.user",
     "models.attendance",
     "routes.auth",
