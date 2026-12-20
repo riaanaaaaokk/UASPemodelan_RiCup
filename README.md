@@ -101,7 +101,7 @@ pembayaran dengan bukti transfer, dan sertifikat.
 ### Data dummy banyak kegiatan ke database sungguhan
 
 `scripts/seed_prod_dummy.py` mengisi database yang sedang dipakai `.env` (termasuk Atlas)
-dengan 25 kegiatan: 4 kegiatan berjalan hari ini, 15 agenda mendatang sampai ±2,5 bulan,
+dengan 30 kegiatan: 4 kegiatan berjalan hari ini, 20 agenda mendatang sampai ±3 bulan,
 dan 6 riwayat yang sudah lewat — lengkap dengan narasumber, rundown, panitia, materi PDF,
 pendaftaran, bukti bayar, kehadiran, sertifikat, makalah, ulasan, dan notifikasi.
 

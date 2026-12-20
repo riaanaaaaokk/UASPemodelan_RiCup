@@ -77,6 +77,17 @@ KEGIATAN = [
      "seminar", "Seminar Internasional", 60, "09:00", "15:00", "Gedung Serbaguna Lantai 3, Bandung", 150000, 130),
     ("Webinar Desain Kurikulum Digital", "Menyesuaikan Pembelajaran dengan Kebutuhan Industri",
      "webinar", "Webinar", 75, "14:00", "16:30", "https://meet.example.test/kurikulum-digital", 0, 300),
+    # --- 1 sampai 3 bulan ke depan ---
+    ("Seminar Nasional Transformasi Pendidikan", "Merancang Pembelajaran Hybrid yang Efektif",
+     "seminar", "Seminar Nasional", 30, "08:30", "13:00", "Auditorium Fakultas Ilmu Pendidikan, Malang", 90000, 170),
+    ("Workshop Keamanan Aplikasi Web", "Praktik Pengujian dan Pengerasan Aplikasi",
+     "workshop", "Workshop", 45, "09:00", "16:30", "Lab Keamanan Informasi, Bandung", 160000, 30),
+    ("Konferensi Nasional Ekonomi Digital", "Model Bisnis Baru di Era Platform",
+     "konferensi", "Konferensi", 58, "08:00", "16:30", "Hotel Santika Premiere, Surabaya", 240000, 200),
+    ("Webinar Manajemen Data Penelitian", "Tata Kelola Data untuk Repositori Ilmiah",
+     "webinar", "Webinar", 72, "13:30", "16:00", "https://meet.example.test/data-penelitian", 0, 320),
+    ("Seminar Internasional Ketahanan Pangan", "Teknologi Pertanian Presisi untuk Indonesia",
+     "seminar", "Seminar Internasional", 88, "08:00", "15:30", "Gedung Widyaloka, Denpasar", 180000, 150),
     # --- sudah berlangsung ---
     ("Seminar Nasional Teknologi Terapan", "Transformasi Digital untuk Ketahanan Industri",
      "seminar", "Seminar Nasional", -5, "09:00", "12:00", "Aula Fakultas Sains dan Teknologi, Semarang", 75000, 120),
