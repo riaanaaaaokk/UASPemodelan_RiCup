@@ -51,6 +51,9 @@ backups/
 # Tangkapan layar kerja (referensi & verifikasi)
 shots/
 
+# Tata letak arsip lokal: tangkapan layar lama, dll.
+archive/
+
 # Dokumen referensi tugas (materi pribadi, tidak untuk repo)
 ref/
 

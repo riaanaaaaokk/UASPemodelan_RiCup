@@ -316,9 +316,10 @@ scripts/            # perkakas pengembangan (bukan bagian runtime web)
   run_local.py      #   jalankan app dengan MongoDB tiruan di memori
   (perintah di atas dijalankan dari akar proyek, mis.
    `.venv\Scripts\python.exe scripts\seed_demo.py`)
-docs/               # ERD database
-DESIGN.md           # panduan tampilan
-PRODUCT.md          # ringkasan produk
+docs/               # dokumentasi
+  erd_crowsfoot.svg/.png  #   ERD database
+  DESIGN.md         #   panduan tampilan
+  PRODUCT.md        #   ringkasan produk
 ```
 
 ### Koleksi MongoDB
