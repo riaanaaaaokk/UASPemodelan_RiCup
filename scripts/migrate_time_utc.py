@@ -10,13 +10,15 @@ ulasan. Skrip ini menggeser nilai tersebut ke UTC agar sesuai konvensi baru
 - Aman dijalankan ulang: penanda disimpan di koleksi `meta`.
 
 Contoh:
-    .\\.venv\\Scripts\\python.exe migrate_time_utc.py            # lihat ringkasan
-    .\\.venv\\Scripts\\python.exe migrate_time_utc.py --apply    # tulis perubahan
+    .\\.venv\\Scripts\\python.exe scripts\\migrate_time_utc.py            # lihat ringkasan
+    .\\.venv\\Scripts\\python.exe scripts\\migrate_time_utc.py --apply    # tulis perubahan
 """
 import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from bson.json_util import dumps
 
@@ -82,7 +84,7 @@ def main():
         print("\nBelum ada yang diubah. Jalankan dengan --apply untuk menulis.")
         return 0
 
-    backup_dir = Path(__file__).resolve().parent / "backups"
+    backup_dir = Path(__file__).resolve().parent.parent / "backups"
     backup_dir.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     backup_path = backup_dir / f"times_before_utc_{stamp}.json"

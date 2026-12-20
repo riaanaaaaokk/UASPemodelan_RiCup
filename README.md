@@ -84,19 +84,37 @@ Buka `http://127.0.0.1:5000`. Jika port 5000 sedang digunakan, jalankan di port 
 
 ## Data demo
 
-`seed_demo.py` mengisi data contoh agar panel admin dan halaman peserta tidak kosong.
+`scripts/seed_demo.py` mengisi data contoh agar panel admin dan halaman peserta tidak kosong.
 Semua data ditandai `_demo: True` sehingga bisa dibersihkan tanpa menyentuh data asli.
 
 ```powershell
 # buat data demo
-.\.venv\Scripts\python.exe seed_demo.py
+.\.venv\Scripts\python.exe scripts\seed_demo.py
 
 # hapus semua data demo
-.\.venv\Scripts\python.exe seed_demo.py --clean
+.\.venv\Scripts\python.exe scripts\seed_demo.py --clean
 ```
 
-Yang dibuat: kegiatan `[DEMO] …`, peserta demo (password `Demo12345!`), pendaftaran,
+Yang dibuat: kegiatan `[DEMO] ...`, peserta demo (password `Demo12345!`), pendaftaran,
 pembayaran dengan bukti transfer, dan sertifikat.
+
+### Data dummy banyak kegiatan ke database sungguhan
+
+`scripts/seed_prod_dummy.py` mengisi database yang sedang dipakai `.env` (termasuk Atlas)
+dengan 25 kegiatan: 4 kegiatan berjalan hari ini, 15 agenda mendatang sampai ±2,5 bulan,
+dan 6 riwayat yang sudah lewat — lengkap dengan narasumber, rundown, panitia, materi PDF,
+pendaftaran, bukti bayar, kehadiran, sertifikat, makalah, ulasan, dan notifikasi.
+
+```powershell
+# isi database
+.\.venv\Scripts\python.exe scripts\seed_prod_dummy.py
+
+# bersihkan lagi (hanya dokumen bertanda _demo)
+.\.venv\Scripts\python.exe scripts\seed_prod_dummy.py --hapus
+```
+
+Skrip aman diulang: kegiatan dan pendaftaran yang sudah ada tidak diduplikasi.
+Semua peserta demo memakai password `Demo12345!`.
 
 > Data demo hanya untuk pengembangan dan demonstrasi. Jangan gunakan pada data sesungguhnya.
 
@@ -161,14 +179,14 @@ Perkakas uji ada di `tests/support.py`:
 ke zona waktu server sebelum diformat.
 
 - `timeutil.py` — `now()`, `today()`, `as_utc()`, `to_local()`.
-- `migrate_time_utc.py` — migrasi satu kali untuk data lama yang terlanjur
+- `scripts/migrate_time_utc.py` — migrasi satu kali untuk data lama yang terlanjur
   disimpan sebagai waktu lokal. Aman diulang (penanda di koleksi `meta`),
   membuat backup JSON di `backups/`, dan tidak menyentuh `attendance.checked_in_at`
   yang sejak awal sudah UTC.
 
 ```powershell
-.\.venv\Scripts\python.exe migrate_time_utc.py            # ringkasan saja
-.\.venv\Scripts\python.exe migrate_time_utc.py --apply    # tulis + backup
+.\.venv\Scripts\python.exe scripts\migrate_time_utc.py            # ringkasan saja
+.\.venv\Scripts\python.exe scripts\migrate_time_utc.py --apply    # tulis + backup
 ```
 
 ---
@@ -265,7 +283,6 @@ db.py               # koneksi MongoDB, helper koleksi & GridFS
 i18n.py             # kamus teks ID/EN
 middleware.py       # proteksi route (login/admin)
 init_db.py          # inisialisasi koleksi, index, kategori, admin
-seed_demo.py        # data demo (bisa dibersihkan)
 models/             # model bantuan (attendance, user)
 routes/             # blueprint per domain
   auth.py           #   login, register, ganti bahasa
@@ -285,6 +302,16 @@ templates/          # Jinja2, dipisah per domain
 static/css/style.css
 static/uploads/     # poster kegiatan, foto narasumber (GridFS untuk berkas)
 tests/              # unittest
+scripts/            # perkakas pengembangan (bukan bagian runtime web)
+  seed_demo.py      #   data demo (bisa dibersihkan)
+  seed_many.py      #   data dummy dalam jumlah banyak
+  seed_prod_dummy.py #  gelombang kegiatan dummy ke DB aktif (bisa --hapus)
+  migrate_time_utc.py  # migrasi sekali jalan: waktu lokal → UTC
+  make_erd.py       #   buat ulang docs/erd_crowsfoot.svg + .png
+  run_local.py      #   jalankan app dengan MongoDB tiruan di memori
+docs/               # ERD database
+DESIGN.md           # panduan tampilan
+PRODUCT.md          # ringkasan produk
 ```
 
 ### Koleksi MongoDB

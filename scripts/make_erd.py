@@ -1,12 +1,12 @@
 """Menghasilkan ERD Crow's Foot (SVG + PNG) untuk database seminar_conference.
 
-Jalankan:  .venv/Scripts/python scripts_make_erd.py
+Jalankan:  .venv/Scripts/python scripts/make_erd.py
 Output:    docs/erd_crowsfoot.svg  dan  docs/erd_crowsfoot.png
 """
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-OUT = Path(__file__).resolve().parent / "docs" / "erd_crowsfoot"
+OUT = Path(__file__).resolve().parent.parent / "docs" / "erd_crowsfoot"
 W, H = 2890, 1960
 FONT = "Segoe UI, Helvetica, Arial, sans-serif"
 BW = 360           # lebar kotak entitas

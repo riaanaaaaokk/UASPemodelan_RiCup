@@ -3,12 +3,15 @@
 Aman dijalankan ulang: hanya menambah data bertanda _demo=True, dan
 menghapus data demo lama sebelum membuat yang baru.
 
-Jalankan: .venv/Scripts/python.exe seed_demo.py
-Hapus:    .venv/Scripts/python.exe seed_demo.py --clean
+Jalankan: .venv/Scripts/python.exe scripts/seed_demo.py
+Hapus:    .venv/Scripts/python.exe scripts/seed_demo.py --clean
 """
 import sys
 from datetime import datetime, timedelta
 from io import BytesIO
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from bson import ObjectId
 from gridfs import GridFS

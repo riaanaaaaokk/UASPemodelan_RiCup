@@ -42,7 +42,7 @@ graphify-out/
 .tmp-shots/
 .impeccable/
 
-# Backup migrasi data (migrate_time_utc.py)
+# Backup migrasi data (scripts/migrate_time_utc.py)
 backups/
 
 # Status server lokal
@@ -56,6 +56,3 @@ ref/
 
 # Berkas kunci sementara Microsoft Office
 ~$*
-
-# local documentation builds
-modul/*.docx
