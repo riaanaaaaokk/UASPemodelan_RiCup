@@ -312,14 +312,10 @@ scripts/            # perkakas pengembangan (bukan bagian runtime web)
   seed_many.py      #   data dummy dalam jumlah banyak
   seed_prod_dummy.py #  gelombang kegiatan dummy ke DB aktif (bisa --hapus)
   migrate_time_utc.py  # migrasi sekali jalan: waktu lokal → UTC
-  make_erd.py       #   buat ulang docs/erd_crowsfoot.svg + .png
+  make_erd.py       #   buat ulang ERD database (docs/erd_crowsfoot.svg + .png)
   run_local.py      #   jalankan app dengan MongoDB tiruan di memori
   (perintah di atas dijalankan dari akar proyek, mis.
    `.venv\Scripts\python.exe scripts\seed_demo.py`)
-docs/               # dokumentasi
-  erd_crowsfoot.svg/.png  #   ERD database
-  DESIGN.md         #   panduan tampilan
-  PRODUCT.md        #   ringkasan produk
 ```
 
 ### Koleksi MongoDB
